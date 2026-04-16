@@ -1,0 +1,361 @@
+"use client";
+
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_PROJECT } from "./defaults";
+import { createDefaultProject, makeId, normalizePalette, syncChainItems, syncChainsFromSettings, touchProject } from "./helpers";
+import { loadDraftProject, loadDraftFromServer, loadSavedProjects, saveDraftProject, saveSavedProjects } from "./storage";
+import { ChainVariant, MergeChain, MergePlannerResponse, MergeProjectData, SavedProject } from "./types";
+
+type RuntimeActivityStatus = "info" | "running" | "success" | "error";
+
+type RuntimeActivityLog = {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  stage: "upload" | "planning" | "sketch" | "system";
+  title: string;
+  chainName?: string;
+  model?: string;
+  endpoint?: string;
+  status: RuntimeActivityStatus;
+  summary?: string;
+  prompt?: string;
+  lines?: string[];
+};
+
+export type GenProgressState = {
+  loading: boolean;
+  progress: number;
+  label: string;
+  error: string;
+};
+
+type MergeStudioContextValue = {
+  project: MergeProjectData;
+  ready: boolean;
+  setProject: (updater: (prev: MergeProjectData) => MergeProjectData) => void;
+  resetProject: () => void;
+  syncProjectChains: () => void;
+  updateChain: (chainId: string, updater: (chain: MergeChain) => MergeChain) => void;
+  applyPlannerResult: (chainId: string, payload: MergePlannerResponse) => void;
+  applyChainVariant: (chainId: string, variant: ChainVariant) => void;
+  saveNamedProject: (name: string) => void;
+  savedProjects: SavedProject[];
+  loadNamedProject: (id: string) => void;
+  deleteNamedProject: (id: string) => void;
+  activityLogs: RuntimeActivityLog[];
+  pushActivityLog: (entry: Omit<RuntimeActivityLog, "id" | "createdAt" | "updatedAt">) => string;
+  updateActivityLog: (
+    id: string,
+    updater: (prev: RuntimeActivityLog) => RuntimeActivityLog,
+  ) => void;
+  clearActivityLogs: () => void;
+  genStates: Record<string, GenProgressState>;
+  setGenProgress: (chainId: string, updater: GenProgressState | ((prev: GenProgressState) => GenProgressState)) => void;
+  globalUndo: () => void;
+  undoCount: number;
+};
+
+const MergeStudioContext = createContext<MergeStudioContextValue | null>(null);
+
+function normalizeProjectPalettes(project: MergeProjectData): MergeProjectData {
+  return {
+    ...project,
+    chains: project.chains.map((chain) => ({
+      ...chain,
+      palette: normalizePalette(chain.palette),
+      paletteHistory: Array.isArray(chain.paletteHistory)
+        ? chain.paletteHistory.map((entry) => ({
+            ...entry,
+            palette: normalizePalette(entry.palette),
+          }))
+        : [],
+    })),
+  };
+}
+
+const UNDO_LIMIT = 30;
+
+export function MergeStudioProvider({ children }: { children: ReactNode }) {
+  const [project, setProjectRaw] = useState<MergeProjectData>(DEFAULT_PROJECT);
+  const [savedProjects, setSavedProjects] = useState<SavedProject[]>([]);
+  const [activityLogs, setActivityLogs] = useState<RuntimeActivityLog[]>([]);
+  const [ready, setReady] = useState(false);
+  const [genStates, setGenStates] = useState<Record<string, GenProgressState>>({});
+  const undoStackRef = useRef<MergeProjectData[]>([]);
+  const skipUndoRef = useRef(false);
+
+  const setProjectState = useCallback((updater: MergeProjectData | ((prev: MergeProjectData) => MergeProjectData)) => {
+    setProjectRaw((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      if (!skipUndoRef.current && prev.projectId) {
+        undoStackRef.current = [prev, ...undoStackRef.current].slice(0, UNDO_LIMIT);
+        redoStackRef.current = [];
+      }
+      skipUndoRef.current = false;
+      return next;
+    });
+  }, []);
+
+  const redoStackRef = useRef<MergeProjectData[]>([]);
+
+  const globalUndo = useCallback(() => {
+    if (undoStackRef.current.length === 0) return;
+    const [prev, ...rest] = undoStackRef.current;
+    undoStackRef.current = rest;
+    setProjectRaw((current) => {
+      redoStackRef.current = [current, ...redoStackRef.current].slice(0, UNDO_LIMIT);
+      return prev;
+    });
+    skipUndoRef.current = true;
+  }, []);
+
+  const globalRedo = useCallback(() => {
+    if (redoStackRef.current.length === 0) return;
+    const [next, ...rest] = redoStackRef.current;
+    redoStackRef.current = rest;
+    setProjectRaw((current) => {
+      undoStackRef.current = [current, ...undoStackRef.current].slice(0, UNDO_LIMIT);
+      return next;
+    });
+    skipUndoRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        globalUndo();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === "y") {
+        e.preventDefault();
+        globalRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [globalUndo, globalRedo]);
+
+  const setGenProgress = (chainId: string, updater: GenProgressState | ((prev: GenProgressState) => GenProgressState)) => {
+    setGenStates((prev) => {
+      const cur = prev[chainId] ?? { loading: false, progress: 0, label: "", error: "" };
+      const next = typeof updater === "function" ? updater(cur) : updater;
+      return { ...prev, [chainId]: next };
+    });
+  };
+
+  useEffect(() => {
+    skipUndoRef.current = true;
+    const localData = normalizeProjectPalettes(loadDraftProject());
+    setProjectState(localData);
+    setSavedProjects(loadSavedProjects());
+    setReady(true);
+    loadDraftFromServer().then((serverData) => {
+      if (serverData && serverData.updatedAt > localData.updatedAt) {
+        skipUndoRef.current = true;
+        setProjectState(normalizeProjectPalettes(serverData));
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    saveDraftProject(project);
+  }, [project, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    saveSavedProjects(savedProjects);
+  }, [savedProjects, ready]);
+
+  const setProject = (updater: (prev: MergeProjectData) => MergeProjectData) => {
+    setProjectState((prev) => touchProject(updater(prev)));
+  };
+
+  const resetProject = () => {
+    setProjectState(createDefaultProject());
+  };
+
+  const syncProjectChains = () => {
+    setProjectState((prev) =>
+      touchProject({
+        ...prev,
+        chains: syncChainsFromSettings(prev.settings, prev.chains),
+      }),
+    );
+  };
+
+  const updateChain = (chainId: string, updater: (chain: MergeChain) => MergeChain) => {
+    setProjectState((prev) =>
+      touchProject({
+        ...prev,
+        chains: prev.chains.map((chain) => (chain.id === chainId ? updater(chain) : chain)),
+      }),
+    );
+  };
+
+  const applyPlannerResult = (chainId: string, payload: MergePlannerResponse) => {
+    setProjectState((prev) =>
+      touchProject({
+        ...prev,
+        chains: prev.chains.map((chain) => {
+          if (chain.id !== chainId) return chain;
+          const nextChainName = payload.detectedTheme?.trim() || chain.name;
+          const nextItems = syncChainItems(chain.items, chain.itemCount, nextChainName).map((item, index) => ({
+            ...item,
+            prompt: payload.prompts[index] || item.prompt,
+            detailedPrompt: payload.detailedElements[index] || item.detailedPrompt,
+          }));
+          return {
+            ...chain,
+            name: nextChainName,
+            paletteMode: payload.source === "fallback" ? chain.paletteMode : "auto",
+            palette: payload.palette.length > 0 ? normalizePalette(payload.palette) : normalizePalette(chain.palette),
+            colorPromptText: payload.colorText || chain.colorPromptText,
+            elementPromptText: payload.elementText || chain.elementPromptText,
+            items: nextItems,
+          };
+        }),
+      }),
+    );
+  };
+
+  const applyChainVariant = (chainId: string, variant: ChainVariant) => {
+    setProjectState((prev) => {
+      const nextChains = prev.chains.map((chain) => {
+        if (chain.id !== chainId) return chain;
+        const nextVariants = [...chain.variants, variant]
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .slice(0, 12);
+        return {
+          ...chain,
+          variants: nextVariants,
+          activeVariantId: variant.id,
+          lastGeneratedAt: variant.createdAt,
+        };
+      });
+
+      const targetChain = nextChains.find((item) => item.id === chainId);
+      const nextHistory = targetChain
+        ? [
+            {
+              id: makeId("history"),
+              createdAt: variant.createdAt,
+              chainId,
+              chainName: targetChain.name,
+              variantId: variant.id,
+              iconCount: variant.icons.length,
+              sheetCount: variant.sheetUrls.length,
+            },
+            ...prev.generationHistory,
+          ].slice(0, 60)
+        : prev.generationHistory;
+
+      return touchProject({
+        ...prev,
+        chains: nextChains,
+        generationHistory: nextHistory,
+      });
+    });
+  };
+
+  const saveNamedProject = (name: string) => {
+    const normalized = name.trim();
+    if (!normalized) return;
+    setSavedProjects((prev) => {
+      const existing = prev.find((item) => item.name === normalized);
+      if (existing) {
+        return prev
+          .map((item) =>
+            item.id === existing.id ? { ...item, updatedAt: Date.now(), data: project } : item,
+          )
+          .sort((a, b) => b.updatedAt - a.updatedAt);
+      }
+      const item: SavedProject = {
+        id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: normalized,
+        updatedAt: Date.now(),
+        data: project,
+      };
+      return [item, ...prev].sort((a, b) => b.updatedAt - a.updatedAt);
+    });
+  };
+
+  const loadNamedProject = (id: string) => {
+    setSavedProjects((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target) {
+        setProjectState(normalizeProjectPalettes(target.data));
+      }
+      return prev;
+    });
+  };
+
+  const deleteNamedProject = (id: string) => {
+    setSavedProjects((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const pushActivityLog = (entry: Omit<RuntimeActivityLog, "id" | "createdAt" | "updatedAt">) => {
+    const now = Date.now();
+    const nextEntry: RuntimeActivityLog = {
+      id: makeId("runtime_log"),
+      createdAt: now,
+      updatedAt: now,
+      ...entry,
+    };
+    setActivityLogs((prev) => [nextEntry, ...prev].slice(0, 80));
+    return nextEntry.id;
+  };
+
+  const updateActivityLog = (id: string, updater: (prev: RuntimeActivityLog) => RuntimeActivityLog) => {
+    setActivityLogs((prev) =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        return {
+          ...updater(item),
+          id: item.id,
+          createdAt: item.createdAt,
+          updatedAt: Date.now(),
+        };
+      }),
+    );
+  };
+
+  const clearActivityLogs = () => {
+    setActivityLogs([]);
+  };
+
+  const value = useMemo<MergeStudioContextValue>(
+    () => ({
+      project,
+      ready,
+      setProject,
+      resetProject,
+      syncProjectChains,
+      updateChain,
+      applyPlannerResult,
+      applyChainVariant,
+      saveNamedProject,
+      savedProjects,
+      loadNamedProject,
+      deleteNamedProject,
+      activityLogs,
+      pushActivityLog,
+      updateActivityLog,
+      clearActivityLogs,
+      genStates,
+      setGenProgress,
+      globalUndo,
+      undoCount: undoStackRef.current.length,
+    }),
+    [project, savedProjects, activityLogs, ready, genStates, globalUndo],
+  );
+
+  return <MergeStudioContext.Provider value={value}>{children}</MergeStudioContext.Provider>;
+}
+
+export function useMergeStudio() {
+  const ctx = useContext(MergeStudioContext);
+  if (!ctx) throw new Error("useMergeStudio must be used inside MergeStudioProvider");
+  return ctx;
+}

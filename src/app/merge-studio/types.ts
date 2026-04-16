@@ -1,0 +1,127 @@
+export type WorkflowStage = "theme" | "planning" | "sketch" | "refine";
+
+export type ChainKind = "generator" | "main" | "byproduct";
+
+export type PaletteTier = "low" | "mid" | "high";
+
+export type PaletteStop = {
+  id: string;
+  color: string;
+  ratio: number;
+};
+
+export type ProjectSettings = {
+  name: string;
+  overallTheme: string;
+  generatorTileCount: number;
+  mainTileCount: number;
+  byproductChainCount: number;
+  notes: string;
+};
+
+export type PaletteBand = {
+  id: string;
+  tier: PaletteTier;
+  label: string;
+  stops: PaletteStop[];
+};
+
+export type PaletteHistoryEntry = {
+  id: string;
+  createdAt: number;
+  palette: PaletteBand[];
+};
+
+export type ReferenceImage = {
+  id: string;
+  name: string;
+  dataUrl: string;
+};
+
+export type ChainItem = {
+  id: string;
+  level: number;
+  prompt: string;
+  detailedPrompt: string;
+  note: string;
+  colorOverride: string;
+  manualAssetUrl?: string;
+};
+
+export type GeneratedIcon = {
+  id: string;
+  itemId: string;
+  level: number;
+  prompt: string;
+  imageUrl: string;
+  sourceSheetUrl: string;
+  sourceCutoutUrl?: string;
+  sourceSheetIndex: number;
+  sourceCellIndex: number;
+};
+
+export type ChainVariant = {
+  id: string;
+  variantIndex: number;
+  createdAt: number;
+  promptSummary: string;
+  sheetUrls: string[];
+  cutoutUrls: string[];
+  icons: GeneratedIcon[];
+  warning?: string;
+};
+
+export type MergeChain = {
+  id: string;
+  kind: ChainKind;
+  order: number;
+  name: string;
+  itemCount: number;
+  paletteMode: "auto" | "manual";
+  palette: PaletteBand[];
+  paletteHistory: PaletteHistoryEntry[];
+  colorPromptText: string;
+  elementPromptText: string;
+  referenceImages: ReferenceImage[];
+  items: ChainItem[];
+  variants: ChainVariant[];
+  activeVariantId: string | null;
+  lastGeneratedAt: number | null;
+};
+
+export type ProjectHistoryItem = {
+  id: string;
+  createdAt: number;
+  chainId: string;
+  chainName: string;
+  variantId: string;
+  iconCount: number;
+  sheetCount: number;
+};
+
+export type MergeProjectData = {
+  projectId: string;
+  settings: ProjectSettings;
+  chains: MergeChain[];
+  generationHistory: ProjectHistoryItem[];
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type SavedProject = {
+  id: string;
+  name: string;
+  updatedAt: number;
+  data: MergeProjectData;
+};
+
+export type MergePlannerResponse = {
+  detectedTheme?: string;
+  debugPromptUsed?: string;
+  palette: PaletteBand[];
+  prompts: string[];
+  detailedElements: string[];
+  colorText: string;
+  elementText: string;
+  source: "reference" | "theme" | "fallback";
+};
