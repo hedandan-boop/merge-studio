@@ -1,0 +1,49 @@
+---
+description: Merge Studio 项目背景与开发规范，所有对话自动加载
+alwaysApply: true
+---
+
+# Merge Studio — 合成物设计平台
+
+## 项目简介
+
+面向游戏美术团队的 AI 辅助设计工具，专为 Merge 类休闲游戏的合成物图标设计打造。从主题规划、配色方案、提示词生成到图标批量生产的全链路自动化。
+
+## 技术栈
+
+- **框架**: Next.js 14 + React 18 + TypeScript
+- **样式**: Tailwind CSS + OKLCH CSS 变量 + Baloo 2（标题）/ Nunito（正文）
+- **AI 文本**: Gemini 2.5 Pro（主题分析、配色、提示词）
+- **AI 图像**: DaVinci Nano Pro（2K 图标批量生成）+ DaVinci 抠图
+- **导出**: ag-psd（浏览器端 PSD 生成）
+- **存储**: localStorage + 本地 JSON（`projects/` 目录）
+
+## 四大模块
+
+1. **主题配置** (`theme/page.tsx`) — 项目骨架，链条结构定义
+2. **链路规划** (`link/page.tsx`) — 反推元素 → 自动配色 → 丰富提示词 → 生图（核心）
+3. **草图调整** (`sketch/page.tsx`) — 多版本预览、拖拽排序、右键再生成、PNG/JPG/PSD 导出
+4. **细化模块** (`refine/page.tsx`) — 高清重绘（规划中）
+
+## 设计风格
+
+Toybox / 手工桌台 — 圆角、暖色表面、糖果色点缀、触感深度。关键词：**tactile, cheerful, inventive**。详见 `.impeccable.md`。
+
+反参考：冷色 SaaS 仪表盘、暗色开发者工具。
+
+## 核心特性
+
+- 全局 Ctrl+Z/Y 撤回重做（30 步）
+- 自动保存（localStorage + 本地 JSON）
+- 多链条并行生图，各自独立进度
+- 三段式色卡体系（初级/中级/高级）
+- 智能抠图（自动检测并去除背景）
+
+## 开发约定
+
+- 所有 AI 调用走 `src/app/api/` 下的 Route Handler，前端不直接调 AI 服务
+- 全局状态在 `context.tsx`，通过 React Context 传递
+- 项目数据类型定义在 `types.ts`
+- 环境变量参考 `.env.example`，敏感 key 不入库
+- `projects/` 目录已 gitignore，是本地运行时数据
+- 用中文简体回复
