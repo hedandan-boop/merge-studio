@@ -3,7 +3,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_PROJECT } from "./defaults";
 import { createDefaultProject, makeId, normalizePalette, syncChainItems, syncChainsFromSettings, touchProject } from "./helpers";
-import { loadDraftProject, loadDraftFromServer, loadSavedProjects, saveDraftProject, saveSavedProjects } from "./storage";
+import { loadDraftProject, loadDraftProjectAsync, loadDraftFromServer, loadSavedProjects, loadSavedProjectsAsync, saveDraftProject, saveSavedProjects } from "./storage";
 import { ChainVariant, MergeChain, MergePlannerResponse, MergeProjectData, SavedProject } from "./types";
 
 type RuntimeActivityStatus = "info" | "running" | "success" | "error";
@@ -56,6 +56,8 @@ type MergeStudioContextValue = {
   undoCount: number;
   selectedIcons: Set<string>;
   setSelectedIcons: React.Dispatch<React.SetStateAction<Set<string>>>;
+  styleExpandProgress: Map<string, number>;
+  setStyleExpandProgress: React.Dispatch<React.SetStateAction<Map<string, number>>>;
 };
 
 const MergeStudioContext = createContext<MergeStudioContextValue | null>(null);
@@ -100,6 +102,7 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [genStates, setGenStates] = useState<Record<string, GenProgressState>>({});
   const [selectedIcons, setSelectedIcons] = useState<Set<string>>(new Set());
+  const [styleExpandProgress, setStyleExpandProgress] = useState<Map<string, number>>(new Map());
   const undoStackRef = useRef<MergeProjectData[]>([]);
   const skipUndoRef = useRef(false);
 
@@ -164,16 +167,30 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     skipUndoRef.current = true;
-    const localData = normalizeProjectPalettes(loadDraftProject());
-    setProjectState(localData);
+    const lsData = normalizeProjectPalettes(loadDraftProject());
+    setProjectState(lsData);
     setSavedProjects(loadSavedProjects());
     setReady(true);
-    loadDraftFromServer().then((serverData) => {
-      if (serverData && serverData.updatedAt > localData.updatedAt) {
+
+    loadDraftProjectAsync().then((idbData) => {
+      const data = normalizeProjectPalettes(idbData);
+      if (data.updatedAt > lsData.updatedAt) {
         skipUndoRef.current = true;
-        setProjectState(normalizeProjectPalettes(serverData));
+        setProjectState(data);
       }
-    });
+      return data;
+    }).then((localBest) => {
+      loadDraftFromServer(localBest.projectId).then((serverData) => {
+        if (serverData && serverData.projectId === localBest.projectId && serverData.updatedAt > localBest.updatedAt) {
+          skipUndoRef.current = true;
+          setProjectState(normalizeProjectPalettes(serverData));
+        }
+      });
+    }).catch(() => {});
+
+    loadSavedProjectsAsync().then((idbSaved) => {
+      if (idbSaved.length > 0) setSavedProjects(idbSaved);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -367,8 +384,10 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
       undoCount: undoStackRef.current.length,
       selectedIcons,
       setSelectedIcons,
+      styleExpandProgress,
+      setStyleExpandProgress,
     }),
-    [project, savedProjects, activityLogs, ready, genStates, globalUndo, selectedIcons],
+    [project, savedProjects, activityLogs, ready, genStates, globalUndo, selectedIcons, styleExpandProgress],
   );
 
   return <MergeStudioContext.Provider value={value}>{children}</MergeStudioContext.Provider>;

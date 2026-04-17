@@ -48,6 +48,12 @@ export type ChainItem = {
   manualAssetUrl?: string;
 };
 
+export type StyleVariant = {
+  id: string;
+  imageUrl: string;
+  createdAt: number;
+};
+
 export type GeneratedIcon = {
   id: string;
   itemId: string;
@@ -59,6 +65,7 @@ export type GeneratedIcon = {
   sourceSheetIndex: number;
   sourceCellIndex: number;
   flipH?: boolean;
+  styleVariants?: StyleVariant[];
 };
 
 export type ChainVariant = {
