@@ -3,7 +3,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_PROJECT } from "./defaults";
 import { createDefaultProject, makeId, normalizePalette, syncChainItems, syncChainsFromSettings, touchProject } from "./helpers";
-import { loadDraftProject, loadDraftFromServer, loadSavedProjects, saveDraftProject, saveSavedProjects } from "./storage";
+import { loadDraftProject, loadDraftProjectAsync, loadDraftFromServer, loadSavedProjects, loadSavedProjectsAsync, saveDraftProject, saveSavedProjects } from "./storage";
 import { ChainVariant, MergeChain, MergePlannerResponse, MergeProjectData, SavedProject } from "./types";
 
 type RuntimeActivityStatus = "info" | "running" | "success" | "error";
@@ -167,10 +167,30 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     skipUndoRef.current = true;
-    const localData = normalizeProjectPalettes(loadDraftProject());
-    setProjectState(localData);
+    const lsData = normalizeProjectPalettes(loadDraftProject());
+    setProjectState(lsData);
     setSavedProjects(loadSavedProjects());
     setReady(true);
+
+    loadDraftProjectAsync().then((idbData) => {
+      const data = normalizeProjectPalettes(idbData);
+      if (data.updatedAt > lsData.updatedAt) {
+        skipUndoRef.current = true;
+        setProjectState(data);
+      }
+      return data;
+    }).then((localBest) => {
+      loadDraftFromServer(localBest.projectId).then((serverData) => {
+        if (serverData && serverData.projectId === localBest.projectId && serverData.updatedAt > localBest.updatedAt) {
+          skipUndoRef.current = true;
+          setProjectState(normalizeProjectPalettes(serverData));
+        }
+      });
+    }).catch(() => {});
+
+    loadSavedProjectsAsync().then((idbSaved) => {
+      if (idbSaved.length > 0) setSavedProjects(idbSaved);
+    }).catch(() => {});
   }, []);
 
   useEffect(() => {

@@ -16,6 +16,83 @@ function parseProject(parsed: MergeProjectData): MergeProjectData {
   };
 }
 
+const DB_NAME = "merge-studio-db";
+const DB_VERSION = 1;
+const STORE_NAME = "projects";
+
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGet<T>(key: string): Promise<T | undefined> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.get(key);
+    req.onsuccess = () => resolve(req.result as T | undefined);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key: string, value: unknown): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.put(value, key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function migrateFromLocalStorage() {
+  if (!isBrowser()) return;
+  try {
+    const migrated = localStorage.getItem("merge-studio-idb-migrated");
+    if (migrated) return;
+
+    const draftRaw = localStorage.getItem(STORAGE_KEYS.draft);
+    if (draftRaw) {
+      const data = JSON.parse(draftRaw) as MergeProjectData;
+      idbSet("draft", data).catch(() => {});
+    }
+
+    const savedRaw = localStorage.getItem(STORAGE_KEYS.saved);
+    if (savedRaw) {
+      const data = JSON.parse(savedRaw) as SavedProject[];
+      idbSet("savedProjects", data).catch(() => {});
+    }
+
+    localStorage.setItem("merge-studio-idb-migrated", "1");
+  } catch {}
+}
+
+if (isBrowser()) migrateFromLocalStorage();
+
+// ── IndexedDB (primary) ──
+
+export async function loadDraftProjectAsync(): Promise<MergeProjectData> {
+  if (!isBrowser()) return DEFAULT_PROJECT;
+  try {
+    const data = await idbGet<MergeProjectData>("draft");
+    if (!data) return DEFAULT_PROJECT;
+    return parseProject(data);
+  } catch {
+    return DEFAULT_PROJECT;
+  }
+}
+
 export function loadDraftProject(): MergeProjectData {
   if (!isBrowser()) return DEFAULT_PROJECT;
   try {
@@ -25,6 +102,27 @@ export function loadDraftProject(): MergeProjectData {
   } catch {
     return DEFAULT_PROJECT;
   }
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function saveDraftProject(data: MergeProjectData) {
+  if (!isBrowser()) return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.draft, JSON.stringify(data));
+  } catch {}
+
+  idbSet("draft", data).catch(() => {});
+
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const pid = data.projectId;
+    fetch("/api/project-store", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save-draft", data }),
+    }).catch(() => {});
+  }, 3000);
 }
 
 export async function loadDraftFromServer(projectId?: string): Promise<MergeProjectData | null> {
@@ -40,13 +138,14 @@ export async function loadDraftFromServer(projectId?: string): Promise<MergeProj
   }
 }
 
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-
-export function saveDraftProject(data: MergeProjectData) {
-  if (!isBrowser()) return;
+export async function loadSavedProjectsAsync(): Promise<SavedProject[]> {
+  if (!isBrowser()) return [];
   try {
-    localStorage.setItem(STORAGE_KEYS.draft, JSON.stringify(data));
-  } catch {}
+    const data = await idbGet<SavedProject[]>("savedProjects");
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
 }
 
 export function loadSavedProjects(): SavedProject[] {
@@ -66,4 +165,5 @@ export function saveSavedProjects(items: SavedProject[]) {
   try {
     localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(items));
   } catch {}
+  idbSet("savedProjects", items).catch(() => {});
 }
