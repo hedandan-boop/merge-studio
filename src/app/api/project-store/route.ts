@@ -8,10 +8,11 @@ async function ensureDir() {
   await mkdir(PROJECTS_DIR, { recursive: true });
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await ensureDir();
-    const draftPath = path.join(PROJECTS_DIR, "_draft.json");
+    const pid = req.nextUrl.searchParams.get("pid");
+    const draftPath = path.join(PROJECTS_DIR, pid ? `_draft_${pid}.json` : "_draft.json");
     const data = await readFile(draftPath, "utf-8").catch(() => "null");
     return NextResponse.json({ draft: JSON.parse(data) });
   } catch {
@@ -26,7 +27,9 @@ export async function POST(req: NextRequest) {
     const { action, data, name } = body as { action: string; data?: unknown; name?: string };
 
     if (action === "save-draft" && data) {
-      await writeFile(path.join(PROJECTS_DIR, "_draft.json"), JSON.stringify(data, null, 2), "utf-8");
+      const pid = (data as { projectId?: string }).projectId;
+      const filename = pid ? `_draft_${pid}.json` : "_draft.json";
+      await writeFile(path.join(PROJECTS_DIR, filename), JSON.stringify(data, null, 2), "utf-8");
       return NextResponse.json({ ok: true });
     }
 

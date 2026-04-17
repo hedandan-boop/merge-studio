@@ -18,7 +18,10 @@ import {
   NANO_PRO_MODEL_LABEL,
   THEME_ICON_RESOLUTION_LABEL,
 } from "../theme-icon-prompts";
-import { ChainVariant, GeneratedIcon, MergeChain } from "../types";
+import { ChainVariant, GeneratedIcon, MergeChain, StyleVariant } from "../types";
+
+const globalStyleExpandAbortMap = new Map<string, AbortController>();
+let globalStyleExpandQueue: Promise<void> = Promise.resolve();
 
 type IconContextMenu = {
   kind: "icon";
@@ -78,6 +81,15 @@ export default function MergeStudioSketchPage() {
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
   const [regenLoading, setRegenLoading] = useState<Set<string>>(new Set());
   const [expandedHistory, setExpandedHistory] = useState<Set<string>>(new Set());
+  const { styleExpandProgress, setStyleExpandProgress } = useMergeStudio();
+  const [expandedVariantPanel, setExpandedVariantPanel] = useState<{
+    iconId: string;
+    chainId: string;
+    variantId: string;
+    iconIndex: number;
+    anchorEl: HTMLElement;
+    variants: StyleVariant[];
+  } | null>(null);
 
   const parseEventStream = async (response: Response, logId?: string) => {
     if (!response.ok || !response.body) {
@@ -461,6 +473,209 @@ export default function MergeStudioSketchPage() {
     [],
   );
 
+
+  const runStyleExpandOne = async (
+    chainId: string, variantId: string, iconIndex: number, icon: GeneratedIcon,
+    davinciApiKey: string | null,
+  ) => {
+    const expandId = `${variantId}_${iconIndex}`;
+    const ac = globalStyleExpandAbortMap.get(expandId);
+    if (!ac || ac.signal.aborted) {
+      setStyleExpandProgress((prev) => { const m = new Map(prev); m.delete(expandId); return m; });
+      return;
+    }
+    const signal = ac.signal;
+    setStyleExpandProgress((prev) => new Map(prev).set(expandId, 1));
+
+    try {
+      let imageDataUrl = icon.imageUrl;
+      if (!imageDataUrl.startsWith("data:")) {
+        setStyleExpandProgress((prev) => new Map(prev).set(expandId, 2));
+        const res = await fetch(imageDataUrl, { signal });
+        if (!res.ok) throw new Error(`图片加载失败: ${res.status}`);
+        const blob = await res.blob();
+        imageDataUrl = await new Promise<string>((resolve) => {
+          const fr = new FileReader();
+          fr.onloadend = () => resolve(fr.result as string);
+          fr.readAsDataURL(blob);
+        });
+      }
+
+      if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+      setStyleExpandProgress((prev) => new Map(prev).set(expandId, 5));
+
+      const count = 6;
+      const response = await fetch("/api/style-expand", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageDataUrl, count, ...(davinciApiKey ? { davinciApiKey } : {}) }),
+        signal,
+      });
+
+      if (!response.ok || !response.body) throw new Error("延展风格接口调用失败");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let resultPayload: { imageUrls?: string[]; cutoutUrls?: string[]; count?: number } | null = null;
+
+      while (true) {
+        if (signal.aborted) { reader.cancel(); throw new DOMException("Aborted", "AbortError"); }
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const chunks = buffer.split("\n\n");
+        buffer = chunks.pop() ?? "";
+        for (const chunk of chunks) {
+          const lines = chunk.split("\n");
+          const eventLine = lines.find((l) => l.startsWith("event: "));
+          const dataLine = lines.find((l) => l.startsWith("data: "));
+          if (!eventLine || !dataLine) continue;
+          const event = eventLine.slice(7).trim();
+          const payloadText = dataLine.slice(6).trim();
+          try {
+            const payload = JSON.parse(payloadText);
+            if (event === "progress" && typeof payload.percent === "number") {
+              setStyleExpandProgress((prev) => new Map(prev).set(expandId, payload.percent));
+            }
+            if (event === "result") resultPayload = payload;
+            if (event === "error") throw new Error(payload.message || "延展失败");
+          } catch (e) {
+            if (e instanceof Error && e.message !== "延展失败") continue;
+            throw e;
+          }
+        }
+      }
+
+      if (!resultPayload?.imageUrls?.length) throw new Error("未返回图片");
+
+      const cutoutUrls = resultPayload.cutoutUrls ?? [];
+      const src = cutoutUrls[0] || resultPayload.imageUrls[0];
+      const iconData = await splitSheetToIcons(src, 9);
+
+      const now = Date.now();
+      const variants: StyleVariant[] = iconData.filter(Boolean).map((url, i) => ({
+        id: makeId(`sv_${icon.id}_${i}`),
+        imageUrl: url,
+        createdAt: now,
+      }));
+
+      updateChain(chainId, (c) => ({
+        ...c,
+        variants: c.variants.map((v) => {
+          if (v.id !== variantId) return v;
+          return {
+            ...v,
+            icons: v.icons.map((ic, idx) => {
+              if (idx !== iconIndex) return ic;
+              return { ...ic, styleVariants: [...(ic.styleVariants ?? []), ...variants] };
+            }),
+          };
+        }),
+      }));
+
+      setStyleExpandProgress((prev) => { const m = new Map(prev); m.delete(expandId); return m; });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setStyleExpandProgress((prev) => { const m = new Map(prev); m.delete(expandId); return m; });
+        return;
+      }
+      console.error(`延展风格失败 [${expandId}]:`, err);
+      setStyleExpandProgress((prev) => new Map(prev).set(expandId, -1));
+      await new Promise((r) => setTimeout(r, 3000));
+      setStyleExpandProgress((prev) => { const m = new Map(prev); m.delete(expandId); return m; });
+    } finally {
+      globalStyleExpandAbortMap.delete(expandId);
+    }
+  };
+
+  const handleStyleExpand = useCallback(
+    (targets: { chainId: string; variantId: string; iconIndex: number; icon: GeneratedIcon }[]) => {
+      const davinciApiKey =
+        typeof window !== "undefined" ? window.localStorage.getItem(STORAGE_KEYS.davinciApiKey) : null;
+
+      for (const t of targets) {
+        const expandId = `${t.variantId}_${t.iconIndex}`;
+        const ac = new AbortController();
+        globalStyleExpandAbortMap.set(expandId, ac);
+      }
+
+      setStyleExpandProgress((prev) => {
+        const next = new Map(prev);
+        for (const t of targets) next.set(`${t.variantId}_${t.iconIndex}`, 0);
+        return next;
+      });
+
+      for (const t of targets) {
+        globalStyleExpandQueue = globalStyleExpandQueue.then(() =>
+          runStyleExpandOne(t.chainId, t.variantId, t.iconIndex, t.icon, davinciApiKey),
+        );
+      }
+    },
+    [updateChain],
+  );
+
+  const handleCancelStyleExpand = useCallback(() => {
+    const idsToCancel = new Set<string>();
+    if (selectedIcons.size > 0) {
+      for (const chain of project.chains) {
+        for (const v of chain.variants) {
+          v.icons.forEach((ic, idx) => {
+            if (selectedIcons.has(ic.id)) {
+              idsToCancel.add(`${v.id}_${idx}`);
+            }
+          });
+        }
+      }
+    } else {
+      for (const key of globalStyleExpandAbortMap.keys()) {
+        idsToCancel.add(key);
+      }
+    }
+
+    for (const expandId of idsToCancel) {
+      globalStyleExpandAbortMap.get(expandId)?.abort();
+      globalStyleExpandAbortMap.delete(expandId);
+    }
+
+    setStyleExpandProgress((prev) => {
+      const next = new Map(prev);
+      for (const expandId of idsToCancel) next.delete(expandId);
+      return next;
+    });
+  }, [selectedIcons, project.chains]);
+
+  const handleStyleReplace = useCallback(
+    (chainId: string, variantId: string, iconIndex: number, variantItemId: string) => {
+      updateChain(chainId, (c) => ({
+        ...c,
+        variants: c.variants.map((v) => {
+          if (v.id !== variantId) return v;
+          return {
+            ...v,
+            icons: v.icons.map((ic, idx) => {
+              if (idx !== iconIndex || !ic.styleVariants) return ic;
+              const svIdx = ic.styleVariants.findIndex((sv) => sv.id === variantItemId);
+              if (svIdx < 0) return ic;
+              const oldImageUrl = ic.imageUrl;
+              const oldFlipH = ic.flipH;
+              const picked = ic.styleVariants[svIdx];
+              const nextVariants = [...ic.styleVariants];
+              nextVariants[svIdx] = { ...nextVariants[svIdx], imageUrl: oldImageUrl };
+              return {
+                ...ic,
+                imageUrl: picked.imageUrl,
+                flipH: false,
+                styleVariants: nextVariants,
+              };
+            }),
+          };
+        }),
+      }));
+    },
+    [updateChain],
+  );
+
   const handleDragStart = (chainId: string, variantId: string, fromIndex: number) => {
     setDragState({ chainId, variantId, fromIndex });
   };
@@ -542,6 +757,47 @@ export default function MergeStudioSketchPage() {
       window.removeEventListener("contextmenu", dismiss);
     };
   }, [ctxMenu]);
+
+  const variantBubbleRef = useRef<HTMLDivElement>(null);
+  const variantArrowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!expandedVariantPanel) return;
+    const anchor = expandedVariantPanel.anchorEl;
+    const bubble = variantBubbleRef.current;
+    if (!anchor || !bubble) return;
+
+    const cols = Math.min(expandedVariantPanel.variants.length, 3);
+    const rows = Math.ceil(expandedVariantPanel.variants.length / 3);
+    const panelW = cols * 110 + 24;
+    const panelH = rows * 110 + 36;
+
+    const reposition = () => {
+      const r = anchor.getBoundingClientRect();
+      const bLeft = Math.max(8, Math.min(
+        r.left + r.width / 2 - panelW / 2,
+        window.innerWidth - panelW - 8,
+      ));
+
+      const bTop = r.top - panelH - 12;
+
+      bubble.style.transform = `translate(${bLeft}px, ${bTop}px)`;
+
+      const arrow = variantArrowRef.current;
+      if (arrow) {
+        arrow.style.left = `${Math.max(16, Math.min(r.left + r.width / 2 - bLeft, panelW - 16))}px`;
+      }
+    };
+
+    reposition();
+
+    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("resize", reposition);
+    return () => {
+      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+    };
+  }, [expandedVariantPanel]);
 
   const handleRegenIcon = useCallback(
     async (count: number) => {
@@ -1333,6 +1589,54 @@ export default function MergeStudioSketchPage() {
                                     <span className="animate-pulse-subtle text-xs font-bold" style={{ color: "var(--accent)" }}>生成中…</span>
                                   </div>
                                 )}
+                                {styleExpandProgress.has(`${variant.id}_${iconIndex}`) && (() => {
+                                  const p = styleExpandProgress.get(`${variant.id}_${iconIndex}`) ?? 0;
+                                  const isError = p === -1;
+                                  const isWaiting = p === 0;
+                                  return (
+                                    <div className="animate-fade-in absolute inset-0 flex flex-col items-center justify-center gap-1.5 rounded-lg bg-white/70 backdrop-blur-sm">
+                                      {isError ? (
+                                        <span className="text-[10px] font-bold text-red-500">失败</span>
+                                      ) : (
+                                        <>
+                                          <span className="text-[10px] font-bold text-blue-600">{isWaiting ? "排队中" : "延展中"}</span>
+                                          <div className="h-1 w-3/4 overflow-hidden rounded-full bg-blue-100">
+                                            <div
+                                              className={`h-full rounded-full transition-all duration-300 ${isWaiting ? "animate-pulse bg-blue-300" : "bg-blue-500"}`}
+                                              style={{ width: isWaiting ? "100%" : `${p}%` }}
+                                            />
+                                          </div>
+                                          {!isWaiting && <span className="text-[9px] text-blue-400">{p}%</span>}
+                                        </>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+                                {icon.styleVariants && icon.styleVariants.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (expandedVariantPanel?.iconId === icon.id) {
+                                        setExpandedVariantPanel(null);
+                                      } else {
+                                        const el = (e.currentTarget as HTMLElement).closest("[data-icon-cell]") as HTMLElement | null;
+                                        if (!el) return;
+                                        setExpandedVariantPanel({
+                                          iconId: icon.id,
+                                          chainId: chain.id,
+                                          variantId: variant.id,
+                                          iconIndex,
+                                          anchorEl: el,
+                                          variants: icon.styleVariants!,
+                                        });
+                                      }
+                                    }}
+                                    className="absolute -bottom-1 -left-1 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-500 px-1 text-[10px] font-bold text-white shadow-sm transition-transform hover:scale-110"
+                                  >
+                                    {icon.styleVariants.length}
+                                  </button>
+                                )}
                               </div>
                               <p className="py-1 text-center text-sm text-slate-500">
                                 {iconIndex + 1}级
@@ -1534,6 +1838,14 @@ export default function MergeStudioSketchPage() {
       {/* Context menu */}
       {ctxMenu && (
         <div
+          ref={(el) => {
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const overflowY = rect.bottom - window.innerHeight;
+            const overflowX = rect.right - window.innerWidth;
+            if (overflowY > 0) el.style.top = `${ctxMenu.y - overflowY - 8}px`;
+            if (overflowX > 0) el.style.left = `${ctxMenu.x - overflowX - 8}px`;
+          }}
           className="fixed z-50 min-w-[180px] animate-scale-in rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg"
           style={{ left: ctxMenu.x, top: ctxMenu.y }}
         >
@@ -1560,6 +1872,64 @@ export default function MergeStudioSketchPage() {
                 </svg>
                 水平翻转{selectedIcons.size > 0 ? `（${selectedIcons.size}个）` : ""}
               </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (ctxMenu.kind === "icon") {
+                    const targets: { chainId: string; variantId: string; iconIndex: number; icon: GeneratedIcon }[] = [];
+                    if (selectedIcons.size > 0) {
+                      for (const chain of project.chains) {
+                        for (const v of chain.variants) {
+                          v.icons.forEach((ic, idx) => {
+                            if (selectedIcons.has(ic.id) && ic.imageUrl) {
+                              targets.push({ chainId: chain.id, variantId: v.id, iconIndex: idx, icon: ic });
+                            }
+                          });
+                        }
+                      }
+                    } else {
+                      targets.push({ chainId: ctxMenu.chainId, variantId: ctxMenu.variantId, iconIndex: ctxMenu.iconIndex, icon: ctxMenu.icon });
+                    }
+                    setCtxMenu(null);
+                    handleStyleExpand(targets);
+                  } else {
+                    setCtxMenu(null);
+                  }
+                }}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M2 8h12M8 2v12" strokeLinecap="round" />
+                  <circle cx="4" cy="4" r="1.5" />
+                  <circle cx="12" cy="4" r="1.5" />
+                  <circle cx="4" cy="12" r="1.5" />
+                  <circle cx="12" cy="12" r="1.5" />
+                </svg>
+                延展风格{selectedIcons.size > 0 ? `（${selectedIcons.size}个）` : ""}
+              </button>
+              {styleExpandProgress.size > 0 && (() => {
+                const count = selectedIcons.size > 0 ? selectedIcons.size : 1;
+                return (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCancelStyleExpand();
+                      setCtxMenu(null);
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-500 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <circle cx="8" cy="8" r="6" />
+                      <path d="M6 6l4 4M10 6l-4 4" strokeLinecap="round" />
+                    </svg>
+                    取消延展（{count}个）
+                  </button>
+                );
+              })()}
               {selectedIcons.size > 0 && (
                 <>
                   <div className="mx-2 my-1 border-t border-slate-100" />
@@ -1666,6 +2036,88 @@ export default function MergeStudioSketchPage() {
             </>
           )}
         </div>
+      )}
+
+      {/* Style variant bubble popup */}
+      {expandedVariantPanel && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setExpandedVariantPanel(null)} />
+          <div
+            ref={variantBubbleRef}
+            className="fixed left-0 top-0 z-50 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-2xl backdrop-blur-sm"
+            style={{
+              width: Math.min(expandedVariantPanel.variants.length, 3) * 110 + 24,
+              willChange: "transform",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              ref={variantArrowRef}
+              className="absolute -bottom-2 h-0 w-0"
+              style={{
+                borderLeft: "8px solid transparent",
+                borderRight: "8px solid transparent",
+                borderTop: "8px solid white",
+                filter: "drop-shadow(0 2px 1px rgba(0,0,0,0.06))",
+              }}
+            />
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(expandedVariantPanel.variants.length, 3)}, 1fr)` }}>
+              {expandedVariantPanel.variants.map((sv) => (
+                <div key={sv.id} className="group/sv relative">
+                  <div className="flex h-[100px] w-[100px] items-center justify-center rounded-lg" style={{ backgroundColor: "#f5e6d5" }}>
+                    <img
+                      src={sv.imageUrl}
+                      alt="变体"
+                      className="max-h-[96px] max-w-[96px] object-contain drop-shadow-sm"
+                      onDoubleClick={(e) => { e.stopPropagation(); setFullscreenUrl(sv.imageUrl); }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateChain(expandedVariantPanel.chainId, (c) => ({
+                        ...c,
+                        variants: c.variants.map((v) => {
+                          if (v.id !== expandedVariantPanel.variantId) return v;
+                          return {
+                            ...v,
+                            icons: v.icons.map((ic, idx) => {
+                              if (idx !== expandedVariantPanel.iconIndex || !ic.styleVariants) return ic;
+                              return { ...ic, styleVariants: ic.styleVariants.filter((s) => s.id !== sv.id) };
+                            }),
+                          };
+                        }),
+                      }));
+                      setExpandedVariantPanel((prev) => prev ? { ...prev, variants: prev.variants.filter((s) => s.id !== sv.id) } : null);
+                    }}
+                    className="absolute -right-1.5 -top-1.5 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white opacity-0 shadow-sm transition-opacity group-hover/sv:opacity-100"
+                  >
+                    <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M3 6h6" strokeLinecap="round" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleStyleReplace(expandedVariantPanel.chainId, expandedVariantPanel.variantId, expandedVariantPanel.iconIndex, sv.id);
+                      const chain = project.chains.find((c) => c.id === expandedVariantPanel.chainId);
+                      const v = chain?.variants.find((vv) => vv.id === expandedVariantPanel.variantId);
+                      const ic = v?.icons[expandedVariantPanel.iconIndex];
+                      if (ic?.styleVariants) {
+                        setExpandedVariantPanel((prev) => prev ? { ...prev, variants: ic.styleVariants!.map((s) => s.id === sv.id ? { ...s, imageUrl: ic.imageUrl } : s) } : null);
+                      }
+                    }}
+                    className="absolute -bottom-0.5 -left-0.5 z-10 rounded px-1 text-[9px] font-bold text-blue-500 opacity-0 transition-opacity hover:text-blue-700 group-hover/sv:opacity-100"
+                  >
+                    替换
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
       )}
 
       {/* Fullscreen overlay */}

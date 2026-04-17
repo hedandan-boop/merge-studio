@@ -27,9 +27,10 @@ export function loadDraftProject(): MergeProjectData {
   }
 }
 
-export async function loadDraftFromServer(): Promise<MergeProjectData | null> {
+export async function loadDraftFromServer(projectId?: string): Promise<MergeProjectData | null> {
   try {
-    const res = await fetch("/api/project-store");
+    const url = projectId ? `/api/project-store?pid=${encodeURIComponent(projectId)}` : "/api/project-store";
+    const res = await fetch(url);
     if (!res.ok) return null;
     const { draft } = (await res.json()) as { draft: MergeProjectData | null };
     if (!draft?.projectId) return null;
@@ -46,14 +47,6 @@ export function saveDraftProject(data: MergeProjectData) {
   try {
     localStorage.setItem(STORAGE_KEYS.draft, JSON.stringify(data));
   } catch {}
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    fetch("/api/project-store", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "save-draft", data }),
-    }).catch(() => {});
-  }, 2000);
 }
 
 export function loadSavedProjects(): SavedProject[] {
