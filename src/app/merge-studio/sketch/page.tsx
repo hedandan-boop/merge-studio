@@ -61,7 +61,7 @@ type RouteResult = {
 };
 
 export default function MergeStudioSketchPage() {
-  const { project, ready, updateChain, applyChainVariant, pushActivityLog, updateActivityLog, globalUndo, undoCount } = useMergeStudio();
+  const { project, ready, setProject, updateChain, applyChainVariant, pushActivityLog, updateActivityLog, globalUndo, undoCount } = useMergeStudio();
   const searchParams = useSearchParams();
   const [state, setState] = useState<StudioState>({
     loading: false,
@@ -74,9 +74,10 @@ export default function MergeStudioSketchPage() {
   const [fullscreenUrl, setFullscreenUrl] = useState<string | null>(null);
   const [dragState, setDragState] = useState<{ chainId: string; variantId: string; fromIndex: number } | null>(null);
   const [dragOverTarget, setDragOverTarget] = useState<{ variantId: string; index: number } | null>(null);
-  const [selectedIcons, setSelectedIcons] = useState<Set<string>>(new Set());
+  const { selectedIcons, setSelectedIcons } = useMergeStudio();
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
   const [regenLoading, setRegenLoading] = useState<Set<string>>(new Set());
+  const [expandedHistory, setExpandedHistory] = useState<Set<string>>(new Set());
 
   const parseEventStream = async (response: Response, logId?: string) => {
     if (!response.ok || !response.body) {
@@ -385,6 +386,81 @@ export default function MergeStudioSketchPage() {
     [updateChain],
   );
 
+  const handleFlipIcon = useCallback(
+    (chainId: string, variantId: string, iconIndex: number) => {
+      updateChain(chainId, (c) => ({
+        ...c,
+        variants: c.variants.map((v) => {
+          if (v.id !== variantId) return v;
+          return {
+            ...v,
+            icons: v.icons.map((ic, idx) =>
+              idx === iconIndex ? { ...ic, flipH: !ic.flipH } : ic,
+            ),
+          };
+        }),
+      }));
+    },
+    [updateChain],
+  );
+
+  const handleFlipSelected = useCallback(() => {
+    if (selectedIcons.size === 0) return;
+    setProject((prev) => ({
+      ...prev,
+      chains: prev.chains.map((chain) => ({
+        ...chain,
+        variants: chain.variants.map((v) => ({
+          ...v,
+          icons: v.icons.map((ic) =>
+            selectedIcons.has(ic.id) ? { ...ic, flipH: !ic.flipH } : ic,
+          ),
+        })),
+      })),
+    }));
+  }, [selectedIcons, setProject]);
+
+  const handleMoveToPool = useCallback(
+    (chainId: string, variantId: string) => {
+      updateChain(chainId, (c) => ({
+        ...c,
+        variants: c.variants.map((v) =>
+          v.id === variantId ? { ...v, inPool: true } : v,
+        ),
+      }));
+    },
+    [updateChain],
+  );
+
+  const handleMoveFromPool = useCallback(
+    (chainId: string, variantId: string) => {
+      updateChain(chainId, (c) => ({
+        ...c,
+        variants: c.variants.map((v) =>
+          v.id === variantId ? { ...v, inPool: false } : v,
+        ),
+      }));
+    },
+    [updateChain],
+  );
+
+  const handleSelectAllInVariant = useCallback(
+    (variant: ChainVariant) => {
+      const ids = variant.icons.filter((ic) => ic.imageUrl).map((ic) => ic.id);
+      setSelectedIcons((prev) => {
+        const allSelected = ids.every((id) => prev.has(id));
+        const next = new Set(prev);
+        if (allSelected) {
+          ids.forEach((id) => next.delete(id));
+        } else {
+          ids.forEach((id) => next.add(id));
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
   const handleDragStart = (chainId: string, variantId: string, fromIndex: number) => {
     setDragState({ chainId, variantId, fromIndex });
   };
@@ -655,9 +731,7 @@ export default function MergeStudioSketchPage() {
     if (icons.length <= 5) {
       for (let i = 0; i < icons.length; i += 1) {
         try {
-          const res = await fetch(icons[i].imageUrl);
-          if (!res.ok) continue;
-          const blob = await res.blob();
+          const blob = await getFlippedBlob(icons[i].imageUrl, icons[i].flipH);
           const a = document.createElement("a");
           a.href = URL.createObjectURL(blob);
           a.download = `${kindShort}${i + 1}级.png`;
@@ -671,9 +745,8 @@ export default function MergeStudioSketchPage() {
     const zip = new JSZip();
     for (let i = 0; i < icons.length; i += 1) {
       try {
-        const res = await fetch(icons[i].imageUrl);
-        if (!res.ok) continue;
-        zip.file(`${kindShort}${i + 1}级.png`, await res.blob());
+        const blob = await getFlippedBlob(icons[i].imageUrl, icons[i].flipH);
+        zip.file(`${kindShort}${i + 1}级.png`, blob);
       } catch { /* skip */ }
     }
     const blob = await zip.generateAsync({ type: "blob" });
@@ -693,6 +766,23 @@ export default function MergeStudioSketchPage() {
       el.src = src;
     });
 
+  const getFlippedBlob = async (url: string, flipH?: boolean): Promise<Blob> => {
+    if (!flipH) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("fetch failed");
+      return res.blob();
+    }
+    const img = await loadImg(url);
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext("2d")!;
+    ctx.translate(c.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0);
+    return new Promise((resolve) => c.toBlob((b) => resolve(b!), "image/png"));
+  };
+
   const getLevelScale = (index: number, total: number) => {
     if (total <= 1) return 1.0;
     const t = index / (total - 1);
@@ -705,7 +795,7 @@ export default function MergeStudioSketchPage() {
   const FONT_SIZE_JPG = 24;
   const FONT_SIZE_PSD = 72;
 
-  const renderJpgStrip = useCallback(async (srcs: { url: string; label: string }[], filename: string) => {
+  const renderJpgStrip = useCallback(async (srcs: { url: string; label: string; flipH?: boolean }[], filename: string) => {
     const images: (HTMLImageElement | null)[] = [];
     for (const s of srcs) {
       try { images.push(await loadImg(s.url)); } catch { images.push(null); }
@@ -733,7 +823,15 @@ export default function MergeStudioSketchPage() {
         const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
         const w = img.naturalWidth * scale;
         const h = img.naturalHeight * scale;
-        ctx.drawImage(img, x + (CELL_SIZE - w) / 2, (CELL_SIZE - h) / 2, w, h);
+        if (srcs[i].flipH) {
+          ctx.save();
+          ctx.translate(x + CELL_SIZE, 0);
+          ctx.scale(-1, 1);
+          ctx.drawImage(img, (CELL_SIZE - w) / 2, (CELL_SIZE - h) / 2, w, h);
+          ctx.restore();
+        } else {
+          ctx.drawImage(img, x + (CELL_SIZE - w) / 2, (CELL_SIZE - h) / 2, w, h);
+        }
       }
 
       ctx.fillStyle = "#64748b";
@@ -752,7 +850,7 @@ export default function MergeStudioSketchPage() {
     }, "image/jpeg", 0.95);
   }, []);
 
-  const renderPsdStrip = useCallback(async (srcs: { url: string; label: string }[], filename: string) => {
+  const renderPsdStrip = useCallback(async (srcs: { url: string; label: string; flipH?: boolean }[], filename: string) => {
     const { writePsd } = await import("ag-psd");
 
     const images: (HTMLImageElement | null)[] = [];
@@ -787,7 +885,12 @@ export default function MergeStudioSketchPage() {
       const iconCanvas = document.createElement("canvas");
       iconCanvas.width = w;
       iconCanvas.height = h;
-      iconCanvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+      const iconCtx = iconCanvas.getContext("2d")!;
+      if (srcs[i].flipH) {
+        iconCtx.translate(w, 0);
+        iconCtx.scale(-1, 1);
+      }
+      iconCtx.drawImage(img, 0, 0, w, h);
       const left = Math.round(i * CELL_SIZE + (CELL_SIZE - w) / 2);
       const top = Math.round((CELL_SIZE - h) / 2);
       children.push({ name: srcs[i].label, canvas: iconCanvas, left, top, opacity: 1, blendMode: "normal" });
@@ -818,7 +921,15 @@ export default function MergeStudioSketchPage() {
       const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
       const w = img.naturalWidth * scale;
       const h = img.naturalHeight * scale;
-      compCtx.drawImage(img, i * CELL_SIZE + (CELL_SIZE - w) / 2, (CELL_SIZE - h) / 2, w, h);
+      if (srcs[i].flipH) {
+        compCtx.save();
+        compCtx.translate(i * CELL_SIZE + CELL_SIZE, 0);
+        compCtx.scale(-1, 1);
+        compCtx.drawImage(img, (CELL_SIZE - w) / 2, (CELL_SIZE - h) / 2, w, h);
+        compCtx.restore();
+      } else {
+        compCtx.drawImage(img, i * CELL_SIZE + (CELL_SIZE - w) / 2, (CELL_SIZE - h) / 2, w, h);
+      }
     }
     compCtx.drawImage(textCanvas, 0, 0);
 
@@ -848,7 +959,7 @@ export default function MergeStudioSketchPage() {
 
     const srcs = variant.icons
       .filter((ic) => ic.imageUrl)
-      .map((ic, i) => ({ url: ic.imageUrl, label: `${i + 1}级` }));
+      .map((ic, i) => ({ url: ic.imageUrl, label: `${i + 1}级`, flipH: ic.flipH }));
     if (srcs.length === 0) return;
 
     const kindShort = chainKind.replace("链", "");
@@ -865,7 +976,7 @@ export default function MergeStudioSketchPage() {
 
     const srcs = variant.icons
       .filter((ic) => ic.imageUrl)
-      .map((ic, i) => ({ url: ic.imageUrl, label: `${i + 1}级` }));
+      .map((ic, i) => ({ url: ic.imageUrl, label: `${i + 1}级`, flipH: ic.flipH }));
     if (srcs.length === 0) return;
 
     const kindShort = chainKind.replace("链", "");
@@ -873,12 +984,12 @@ export default function MergeStudioSketchPage() {
   }, [ctxMenu, project.chains, renderPsdStrip]);
 
   const getSelectedIconUrls = useCallback(() => {
-    const urls: { id: string; url: string; level: number }[] = [];
+    const urls: { id: string; url: string; level: number; flipH?: boolean }[] = [];
     for (const chain of project.chains) {
       for (const v of chain.variants) {
         v.icons.forEach((ic, idx) => {
           if (selectedIcons.has(ic.id) && ic.imageUrl) {
-            urls.push({ id: ic.id, url: ic.imageUrl, level: idx + 1 });
+            urls.push({ id: ic.id, url: ic.imageUrl, level: idx + 1, flipH: ic.flipH });
           }
         });
       }
@@ -894,9 +1005,7 @@ export default function MergeStudioSketchPage() {
     if (icons.length <= 5) {
       for (const ic of icons) {
         try {
-          const res = await fetch(ic.url);
-          if (!res.ok) continue;
-          const blob = await res.blob();
+          const blob = await getFlippedBlob(ic.url, ic.flipH);
           const a = document.createElement("a");
           a.href = URL.createObjectURL(blob);
           a.download = `${ic.level}级.png`;
@@ -910,9 +1019,8 @@ export default function MergeStudioSketchPage() {
     const zip = new JSZip();
     for (const ic of icons) {
       try {
-        const res = await fetch(ic.url);
-        if (!res.ok) continue;
-        zip.file(`${ic.level}级.png`, await res.blob());
+        const blob = await getFlippedBlob(ic.url, ic.flipH);
+        zip.file(`${ic.level}级.png`, blob);
       } catch { /* skip */ }
     }
     const blob = await zip.generateAsync({ type: "blob" });
@@ -927,7 +1035,7 @@ export default function MergeStudioSketchPage() {
     setCtxMenu(null);
     const icons = getSelectedIconUrls();
     if (icons.length === 0) return;
-    const srcs = icons.map((ic) => ({ url: ic.url, label: `${ic.level}级` }));
+    const srcs = icons.map((ic) => ({ url: ic.url, label: `${ic.level}级`, flipH: ic.flipH }));
     await renderJpgStrip(srcs, `选中图标_${icons.length}个.jpg`);
   }, [getSelectedIconUrls, renderJpgStrip]);
 
@@ -935,7 +1043,7 @@ export default function MergeStudioSketchPage() {
     setCtxMenu(null);
     const icons = getSelectedIconUrls();
     if (icons.length === 0) return;
-    const srcs = icons.map((ic) => ({ url: ic.url, label: `${ic.level}级` }));
+    const srcs = icons.map((ic) => ({ url: ic.url, label: `${ic.level}级`, flipH: ic.flipH }));
     await renderPsdStrip(srcs, `选中图标_${icons.length}个.psd`);
   }, [getSelectedIconUrls, renderPsdStrip]);
 
@@ -971,8 +1079,22 @@ export default function MergeStudioSketchPage() {
     void generateAllChains(targetChainId, variantTotal);
   }, [searchParams, state.loading, project.chains, ready]);
 
+  const handleBackgroundClick = useCallback((e: React.MouseEvent) => {
+    if (selectedIcons.size === 0) return;
+    const target = e.target as HTMLElement;
+    if (
+      target.closest("[data-icon-cell]") ||
+      target.closest("button") ||
+      target.closest("a") ||
+      target.closest("label") ||
+      target.closest("input") ||
+      target.closest("[data-no-deselect]")
+    ) return;
+    setSelectedIcons(new Set());
+  }, [selectedIcons.size]);
+
   return (
-    <section className="space-y-6">
+    <section className="space-y-6" onClick={handleBackgroundClick}>
       {/* Header */}
       <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1031,12 +1153,35 @@ export default function MergeStudioSketchPage() {
                   {chain.variants.length} 个版本 · {chain.itemCount} 个合成物
                 </p>
               </div>
+              {chain.variants.filter((v) => v.inPool).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedHistory((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(chain.id)) next.delete(chain.id); else next.add(chain.id);
+                    return next;
+                  })}
+                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-slate-100"
+                  style={{
+                    color: expandedHistory.has(chain.id) ? "var(--accent)" : "var(--mute)",
+                    background: expandedHistory.has(chain.id) ? "var(--accent-subtle)" : "var(--surface)",
+                  }}
+                >
+                  历史 ({chain.variants.filter((v) => v.inPool).length})
+                </button>
+              )}
             </div>
 
             <div className="mt-5 space-y-3">
-              {chain.variants
-                .sort((a, b) => a.variantIndex - b.variantIndex)
-                .map((variant) => {
+              {(() => {
+                const mainVariants = chain.variants
+                  .filter((v) => !v.inPool)
+                  .sort((a, b) => b.variantIndex - a.variantIndex);
+                const poolVariants = chain.variants
+                  .filter((v) => v.inPool)
+                  .sort((a, b) => b.variantIndex - a.variantIndex);
+                return (<>
+                  {mainVariants.map((variant) => {
                   return (
                     <div
                       key={variant.id}
@@ -1093,16 +1238,29 @@ export default function MergeStudioSketchPage() {
                             {new Date(variant.createdAt).toLocaleString("zh-CN")}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteVariant(chain.id, variant.id)}
-                          className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
-                          title="删除这版（Ctrl+Z 撤回）"
-                        >
-                          <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
-                            <path d="M3 3l6 6M9 3l-6 6" strokeLinecap="round" />
-                          </svg>
-                        </button>
+                        <div className="flex items-center gap-6">
+                          <button
+                            type="button"
+                            onClick={() => handleMoveToPool(chain.id, variant.id)}
+                            className="flex items-center gap-1 text-[11px] font-medium text-blue-500 transition-colors hover:text-blue-700"
+                          >
+                            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
+                              <path d="M8 1v8M4.5 5.5 8 9l3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
+                              <path d="M2 11v2.5h12V11" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                            归档
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteVariant(chain.id, variant.id)}
+                            className="flex h-6 w-6 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
+                            title="删除这版（Ctrl+Z 撤回）"
+                          >
+                            <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
+                              <path d="M3 3l6 6M9 3l-6 6" strokeLinecap="round" />
+                            </svg>
+                          </button>
+                        </div>
                       </div>
 
                       <div className="overflow-x-auto pb-2">
@@ -1157,14 +1315,19 @@ export default function MergeStudioSketchPage() {
                                     <path d="M3 6h6" strokeLinecap="round" />
                                   </svg>
                                 </button>
-                                <img
-                                  src={icon.imageUrl}
-                                  alt={icon.prompt}
-                                  style={{ maxHeight: `${Math.round(getLevelScale(iconIndex, variant.icons.filter((ic) => ic.imageUrl).length) * 118)}px`, maxWidth: `${Math.round(getLevelScale(iconIndex, variant.icons.filter((ic) => ic.imageUrl).length) * 118)}px` }}
-                                  className="animate-icon-reveal cursor-pointer object-contain drop-shadow-sm transition-all duration-200 hover:scale-110 hover:drop-shadow-md"
-                                  onDoubleClick={(e) => { e.stopPropagation(); setFullscreenUrl(icon.imageUrl); }}
-                                  draggable={false}
-                                />
+                                <div style={icon.flipH ? { transform: "scaleX(-1)" } : undefined}>
+                                  <img
+                                    src={icon.imageUrl}
+                                    alt={icon.prompt}
+                                    style={{
+                                      maxHeight: `${Math.round(getLevelScale(iconIndex, variant.icons.filter((ic) => ic.imageUrl).length) * 118)}px`,
+                                      maxWidth: `${Math.round(getLevelScale(iconIndex, variant.icons.filter((ic) => ic.imageUrl).length) * 118)}px`,
+                                    }}
+                                    className="animate-icon-reveal cursor-pointer object-contain drop-shadow-sm transition-all duration-200 hover:scale-110 hover:drop-shadow-md"
+                                    onDoubleClick={(e) => { e.stopPropagation(); setFullscreenUrl(icon.imageUrl); }}
+                                    draggable={false}
+                                  />
+                                </div>
                                 {regenLoading.has(`${variant.id}_${iconIndex}`) && (
                                   <div className="animate-fade-in absolute inset-0 flex items-center justify-center rounded-lg" style={{ background: "var(--surface-raised)", opacity: 0.85 }}>
                                     <span className="animate-pulse-subtle text-xs font-bold" style={{ color: "var(--accent)" }}>生成中…</span>
@@ -1252,6 +1415,107 @@ export default function MergeStudioSketchPage() {
                     </div>
                   );
                 })}
+                  {poolVariants.length > 0 && expandedHistory.has(chain.id) && (
+                    <div className="rounded-xl" style={{ background: "var(--surface)", borderRadius: "var(--radius-lg)" }}>
+                      <div className={`p-3 ${chain.itemCount <= 8 ? "grid grid-cols-2 gap-2" : "space-y-2"}`}>
+                        {poolVariants.map((variant) => (
+                          <div
+                            key={variant.id}
+                            className="rounded-lg p-2 transition-colors"
+                            style={{ background: "var(--paper)" }}
+                            onContextMenu={(e) => {
+                              e.preventDefault();
+                              setCtxMenu({
+                                kind: "export",
+                                x: e.clientX, y: e.clientY,
+                                chainId: chain.id, variantId: variant.id,
+                                chainName: chain.name,
+                                chainKind: getChainKindLabel(chain.kind),
+                                theme: project.settings.overallTheme,
+                              });
+                            }}
+                          >
+                            <div className="mb-1 flex items-center gap-2">
+                              <span
+                                className="text-[10px] font-bold"
+                                style={{ color: "var(--accent)", background: "var(--accent-subtle)", padding: "1px 7px", borderRadius: "var(--radius-full)" }}
+                              >
+                                第 {variant.variantIndex} 版
+                              </span>
+                              <span className="text-[10px]" style={{ color: "var(--mute)" }}>
+                                {new Date(variant.createdAt).toLocaleString("zh-CN")}
+                              </span>
+                              <div className="ml-auto flex items-center gap-6">
+                                <button
+                                  type="button"
+                                  onClick={() => handleMoveFromPool(chain.id, variant.id)}
+                                  className="flex h-5 items-center gap-1 rounded-full px-2 text-[10px] font-medium text-blue-600 transition-colors hover:bg-blue-50"
+                                  title="移出历史"
+                                >
+                                  <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.5">
+                                    <path d="M8 9V1M4.5 4.5 8 1l3.5 3.5" strokeLinecap="round" strokeLinejoin="round" />
+                                    <path d="M2 11v2.5h12V11" strokeLinecap="round" strokeLinejoin="round" />
+                                  </svg>
+                                  取出
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteVariant(chain.id, variant.id)}
+                                  className="flex h-5 w-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"
+                                  title="删除这版（Ctrl+Z 撤回）"
+                                >
+                                  <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="1.5">
+                                    <path d="M3 3l6 6M9 3l-6 6" strokeLinecap="round" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </div>
+                            <div className="flex overflow-x-auto pb-1">
+                              {variant.icons.map((icon, iconIndex) => icon.imageUrl ? (
+                                <div
+                                  key={icon.id}
+                                  data-icon-cell
+                                  className="group relative w-[64px] shrink-0"
+                                  onClick={() => {
+                                    setSelectedIcons((prev) => {
+                                      const next = new Set(prev);
+                                      if (next.has(icon.id)) next.delete(icon.id); else next.add(icon.id);
+                                      return next;
+                                    });
+                                  }}
+                                  onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setCtxMenu({ kind: "icon", x: e.clientX, y: e.clientY, chainId: chain.id, variantId: variant.id, iconIndex, icon, chainName: chain.name });
+                                  }}
+                                >
+                                  <div
+                                    style={{ backgroundColor: iconIndex % 2 === 0 ? "#f5e6d5" : "#ecd9c3" }}
+                                    className={`flex h-[64px] w-[64px] items-center justify-center ${
+                                      selectedIcons.has(icon.id) ? "ring-2 ring-inset ring-blue-500" : ""
+                                    }`}
+                                  >
+                                    <div style={icon.flipH ? { transform: "scaleX(-1)" } : undefined}>
+                                      <img
+                                        src={icon.imageUrl}
+                                        alt={icon.prompt}
+                                        style={{ maxHeight: 60, maxWidth: 60 }}
+                                        className="object-contain drop-shadow-sm"
+                                        onDoubleClick={(e) => { e.stopPropagation(); setFullscreenUrl(icon.imageUrl); }}
+                                        draggable={false}
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : null)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>);
+              })()}
             </div>
           </section>
         );
@@ -1277,14 +1541,40 @@ export default function MergeStudioSketchPage() {
             <>
               <button
                 type="button"
-                onClick={() => handleRegenIcon(3)}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (ctxMenu.kind === "icon") {
+                    if (selectedIcons.size > 0) {
+                      handleFlipSelected();
+                    } else {
+                      handleFlipIcon(ctxMenu.chainId, ctxMenu.variantId, ctxMenu.iconIndex);
+                    }
+                  }
+                  setCtxMenu(null);
+                }}
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
               >
-                再生成 3 个版本
+                <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M3 8h10M3 8l2.5-3M3 8l2.5 3M13 8l-2.5-3M13 8l-2.5 3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                水平翻转{selectedIcons.size > 0 ? `（${selectedIcons.size}个）` : ""}
               </button>
               {selectedIcons.size > 0 && (
                 <>
                   <div className="mx-2 my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleFlipSelected();
+                      setCtxMenu(null);
+                    }}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+                  >
+                    批量翻转选中（{selectedIcons.size}个）
+                  </button>
                   <button
                     type="button"
                     onClick={handleExportSelectedPng}
@@ -1312,6 +1602,20 @@ export default function MergeStudioSketchPage() {
           )}
           {ctxMenu.kind === "export" && (
             <>
+              <button
+                type="button"
+                onClick={() => {
+                  if (ctxMenu.kind !== "export") return;
+                  const chain = project.chains.find((c) => c.id === ctxMenu.chainId);
+                  const variant = chain?.variants.find((v) => v.id === ctxMenu.variantId);
+                  if (variant) handleSelectAllInVariant(variant);
+                  setCtxMenu(null);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+              >
+                全选/取消本行
+              </button>
+              <div className="mx-2 my-1 border-t border-slate-100" />
               {selectedIcons.size > 0 && (
                 <>
                   <button

@@ -54,9 +54,25 @@ type MergeStudioContextValue = {
   setGenProgress: (chainId: string, updater: GenProgressState | ((prev: GenProgressState) => GenProgressState)) => void;
   globalUndo: () => void;
   undoCount: number;
+  selectedIcons: Set<string>;
+  setSelectedIcons: React.Dispatch<React.SetStateAction<Set<string>>>;
 };
 
 const MergeStudioContext = createContext<MergeStudioContextValue | null>(null);
+
+const MAIN_DISPLAY_LIMIT = 3;
+
+function autoPoolOverflow(variants: ChainVariant[]): ChainVariant[] {
+  const nonPool = variants.filter((v) => !v.inPool);
+  if (nonPool.length <= MAIN_DISPLAY_LIMIT) return variants;
+  const toPool = new Set(
+    nonPool
+      .sort((a, b) => a.variantIndex - b.variantIndex)
+      .slice(0, nonPool.length - MAIN_DISPLAY_LIMIT)
+      .map((v) => v.id),
+  );
+  return variants.map((v) => (toPool.has(v.id) ? { ...v, inPool: true } : v));
+}
 
 function normalizeProjectPalettes(project: MergeProjectData): MergeProjectData {
   return {
@@ -64,6 +80,7 @@ function normalizeProjectPalettes(project: MergeProjectData): MergeProjectData {
     chains: project.chains.map((chain) => ({
       ...chain,
       palette: normalizePalette(chain.palette),
+      variants: autoPoolOverflow(chain.variants),
       paletteHistory: Array.isArray(chain.paletteHistory)
         ? chain.paletteHistory.map((entry) => ({
             ...entry,
@@ -82,6 +99,7 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
   const [activityLogs, setActivityLogs] = useState<RuntimeActivityLog[]>([]);
   const [ready, setReady] = useState(false);
   const [genStates, setGenStates] = useState<Record<string, GenProgressState>>({});
+  const [selectedIcons, setSelectedIcons] = useState<Set<string>>(new Set());
   const undoStackRef = useRef<MergeProjectData[]>([]);
   const skipUndoRef = useRef(false);
 
@@ -224,9 +242,9 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
     setProjectState((prev) => {
       const nextChains = prev.chains.map((chain) => {
         if (chain.id !== chainId) return chain;
-        const nextVariants = [...chain.variants, variant]
-          .sort((a, b) => b.createdAt - a.createdAt)
-          .slice(0, 12);
+        const nextVariants = autoPoolOverflow(
+          [...chain.variants, variant].sort((a, b) => b.createdAt - a.createdAt),
+        );
         return {
           ...chain,
           variants: nextVariants,
@@ -347,8 +365,10 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
       setGenProgress,
       globalUndo,
       undoCount: undoStackRef.current.length,
+      selectedIcons,
+      setSelectedIcons,
     }),
-    [project, savedProjects, activityLogs, ready, genStates, globalUndo],
+    [project, savedProjects, activityLogs, ready, genStates, globalUndo, selectedIcons],
   );
 
   return <MergeStudioContext.Provider value={value}>{children}</MergeStudioContext.Provider>;

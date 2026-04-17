@@ -58,6 +58,7 @@ export type GeneratedIcon = {
   sourceCutoutUrl?: string;
   sourceSheetIndex: number;
   sourceCellIndex: number;
+  flipH?: boolean;
 };
 
 export type ChainVariant = {
@@ -69,6 +70,7 @@ export type ChainVariant = {
   cutoutUrls: string[];
   icons: GeneratedIcon[];
   warning?: string;
+  inPool?: boolean;
 };
 
 export type MergeChain = {
