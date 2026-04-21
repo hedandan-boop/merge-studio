@@ -224,6 +224,7 @@ export default function MergeStudioSketchPage() {
             elementsOverride: chain.items.map((item) => item.detailedPrompt || item.prompt),
             extraPrompt: chain.colorPromptText || buildPaletteAnalysisPrompt(chain.palette),
             referenceImages: chain.referenceImages.map((item) => item.dataUrl).slice(0, 1),
+            styleReferenceImages: (chain.styleReferenceImages ?? []).map((item) => item.dataUrl).slice(0, 3),
             ...(davinciApiKey ? { davinciApiKey } : {}),
           }),
         });
@@ -860,6 +861,7 @@ export default function MergeStudioSketchPage() {
             elementsOverride: elements,
             rawPrompt: singleItemPrompt,
             referenceImages: chain.referenceImages.map((it) => it.dataUrl).slice(0, 1),
+            styleReferenceImages: (chain.styleReferenceImages ?? []).map((it) => it.dataUrl).slice(0, 3),
             ...(davinciApiKey ? { davinciApiKey } : {}),
           }),
         });

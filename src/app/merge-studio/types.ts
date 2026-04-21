@@ -92,6 +92,7 @@ export type MergeChain = {
   colorPromptText: string;
   elementPromptText: string;
   referenceImages: ReferenceImage[];
+  styleReferenceImages: ReferenceImage[];
   items: ChainItem[];
   variants: ChainVariant[];
   activeVariantId: string | null;

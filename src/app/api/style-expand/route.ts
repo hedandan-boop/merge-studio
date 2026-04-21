@@ -15,7 +15,10 @@ const GENERATED_DIR = path.join(process.cwd(), "generated");
 
 function getDavinciHeaders(davinciApiKey?: string) {
   const headers: Record<string, string> = {};
-  const key = davinciApiKey?.trim() || process.env.DAVINCI_API_KEY?.trim();
+  const clientKey = davinciApiKey?.trim();
+  const key = (clientKey && !clientKey.includes("..."))
+    ? clientKey
+    : process.env.DAVINCI_API_KEY?.trim();
   if (key && !key.includes("...")) {
     headers.Authorization = `Bearer ${key}`;
     return headers;

@@ -131,7 +131,7 @@ const COLOR_NAMES: Array<{ name: string; hex: string }> = [
   { name: "深棕色", hex: "#7C2D12" },
 ];
 
-function hexToRgb(hex: string) {
+export function hexToRgb(hex: string) {
   const normalized = hex.replace("#", "");
   const full = normalized.length === 3
     ? normalized.split("").map((char) => char + char).join("")
@@ -142,6 +142,57 @@ function hexToRgb(hex: string) {
     g: (int >> 8) & 255,
     b: int & 255,
   };
+}
+
+export function rgbToHsl(r: number, g: number, b: number) {
+  const rn = r / 255, gn = g / 255, bn = b / 255;
+  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l: Math.round(l * 100) };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+  else if (max === gn) h = ((bn - rn) / d + 2) / 6;
+  else h = ((rn - gn) / d + 4) / 6;
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+function hslToHex(h: number, s: number, l: number) {
+  const sn = s / 100, ln = l / 100;
+  const c = (1 - Math.abs(2 * ln - 1)) * sn;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = ln - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  const toHex = (v: number) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
+
+const MERGE_COLOR_PROFILES = {
+  primary:   { s: 75, l: 52 },
+  secondary: { s: 70, l: 58 },
+  accent:    { s: 80, l: 55 },
+} as const;
+
+type ColorRole = keyof typeof MERGE_COLOR_PROFILES;
+
+export function optimizeColorForMerge(hex: string, role: ColorRole = "primary") {
+  const rgb = hexToRgb(hex);
+  const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  if (hsl.s < 10 && hsl.l > 90) return hex;
+  const profile = MERGE_COLOR_PROFILES[role];
+  return hslToHex(hsl.h, profile.s, profile.l);
+}
+
+export function hexToHue(hex: string) {
+  const rgb = hexToRgb(hex);
+  return rgbToHsl(rgb.r, rgb.g, rgb.b).h;
 }
 
 function colorDistance(a: string, b: string) {
@@ -178,19 +229,24 @@ export function getDominantPaletteColor(band?: PaletteBand) {
 export function buildPaletteAnalysisPrompt(palette: PaletteBand[]) {
   if (palette.length === 0) return "";
 
+  const roleForIndex = (idx: number): ColorRole =>
+    idx === 0 ? "primary" : idx === 1 ? "secondary" : "accent";
+
   return palette
     .map((band) => {
       const sortedStops = [...band.stops].sort((a, b) => b.ratio - a.ratio);
-      const names = sortedStops.map((stop, index) =>
-        `${index === 0 ? "主体为" : "其次为"}${getApproxColorName(stop.color)}`,
-      );
+      const names = sortedStops.map((stop, index) => {
+        const optimized = optimizeColorForMerge(stop.color, roleForIndex(index));
+        return `${index === 0 ? "主体为" : "其次为"}${getApproxColorName(optimized)}`;
+      });
 
       const detail = sortedStops
-        .map((stop) => {
-          const rgb = hexToRgb(stop.color);
+        .map((stop, index) => {
+          const optimized = optimizeColorForMerge(stop.color, roleForIndex(index));
+          const rgb = hexToRgb(optimized);
           return [
-            `${getApproxColorName(stop.color)}: 约占 ${stop.ratio}%`,
-            `Hex (十六进制): ${stop.color.toUpperCase()}`,
+            `${getApproxColorName(optimized)}: 约占 ${stop.ratio}%`,
+            `Hex (十六进制): ${optimized.toUpperCase()}`,
             `RGB: (${rgb.r}, ${rgb.g}, ${rgb.b})`,
           ].join("\n");
         })
@@ -268,6 +324,7 @@ export function createChain(kind: ChainKind, order: number, itemCount: number): 
     colorPromptText: "",
     elementPromptText: "",
     referenceImages: [],
+    styleReferenceImages: [],
     items: createChainItems(itemCount, name),
     variants: [],
     activeVariantId: null,
@@ -311,6 +368,7 @@ export function syncChainsFromSettings(settings: ProjectSettings, prevChains: Me
       colorPromptText: previous.colorPromptText ?? "",
       elementPromptText: previous.elementPromptText ?? "",
       referenceImages: previous.referenceImages ?? [],
+      styleReferenceImages: previous.styleReferenceImages ?? [],
       variants: previous.variants ?? [],
       activeVariantId: previous.activeVariantId ?? null,
       lastGeneratedAt: previous.lastGeneratedAt ?? null,
