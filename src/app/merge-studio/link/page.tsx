@@ -178,12 +178,39 @@ export default function MergeStudioLinkPage() {
     setGen({ loading: true, progress: 0, label: `开始为 ${chain.name} 生成 ${variantTotal} 版草图…`, error: "" });
 
     try {
+      // Auto-match style references if none uploaded
+      let autoStyleRefs: string[] = (chain.styleReferenceImages ?? []).map((it) => it.dataUrl).slice(0, 3);
+      if (autoStyleRefs.length === 0) {
+        setGen((p) => ({ ...p, progress: 1, label: "自动匹配风格参考图…" }));
+        try {
+          const matchRes = await fetch("/api/match-style", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ theme: chain.name, count: 2 }),
+          });
+          if (matchRes.ok) {
+            const matchData = await matchRes.json();
+            autoStyleRefs = (matchData.matches ?? []).map((m: { dataUrl: string }) => m.dataUrl).slice(0, 2);
+            if (autoStyleRefs.length > 0) {
+              pushActivityLog({
+                stage: "system",
+                title: "自动匹配风格参考图",
+                status: "info",
+                summary: `已从标准库中匹配 ${autoStyleRefs.length} 条相似链作为风格参考。`,
+                lines: (matchData.matches ?? []).map((m: { theme: string; score: number }) => `${m.theme} (相似度:${m.score})`),
+              });
+            }
+          }
+        } catch { /* ignore match errors */ }
+      }
+
       const existingMaxIndex = Math.max(0, ...chain.variants.map((v) => v.variantIndex));
       for (let vi = existingMaxIndex + 1; vi <= existingMaxIndex + variantTotal; vi += 1) {
         const promptText = buildThemeIconPrompt(
           `${project.settings.overallTheme} · ${chain.name}`,
           chain.items.map((it) => it.detailedPrompt || it.prompt),
           chain.colorPromptText || buildPaletteAnalysisPrompt(chain.palette),
+          autoStyleRefs.length,
         );
         const logId = pushActivityLog({
           stage: "sketch",
@@ -213,6 +240,7 @@ export default function MergeStudioLinkPage() {
             elementsOverride: chain.items.map((it) => it.detailedPrompt || it.prompt),
             extraPrompt: chain.colorPromptText || buildPaletteAnalysisPrompt(chain.palette),
             referenceImages: chain.referenceImages.map((it) => it.dataUrl).slice(0, 1),
+            styleReferenceImages: autoStyleRefs,
             ...(davinciApiKey ? { davinciApiKey } : {}),
           }),
         });
@@ -388,6 +416,7 @@ export default function MergeStudioLinkPage() {
           chainName: chain.name,
           itemCount: chain.itemCount,
           images: mode === "reference" ? chain.referenceImages.map((item) => item.dataUrl) : [],
+          styleReferenceImages: mode === "enrich" ? (chain.styleReferenceImages ?? []).map((item) => item.dataUrl).slice(0, 3) : [],
           briefElements: effectiveBriefElements,
           palettePrompt,
           previousPalettePrompt,
@@ -484,7 +513,7 @@ export default function MergeStudioLinkPage() {
     if (!files.length) return;
     pushActivityLog({
       stage: "upload",
-      title: "上传策划截图",
+      title: "上传需求截图",
       chainName: chain.name,
       status: "info",
       summary: "已读取本地截图，当前步骤还没有调用模型；点击“反推元素”后才会触发 Gemini。",
@@ -499,6 +528,22 @@ export default function MergeStudioLinkPage() {
     }));
   };
 
+  const handleStyleReferenceUpload = async (chain: MergeChain, files: FileList) => {
+    if (!files.length) return;
+    pushActivityLog({
+      stage: "upload",
+      title: "上传风格参考图",
+      chainName: chain.name,
+      status: "info",
+      summary: `已上传风格参考图，生图时将作为参考图2/3/4传给 DaVinci 强化风格控制。`,
+    });
+    const nextFiles = await readFilesAsDataUrls(files);
+    updateChain(chain.id, (prev) => ({
+      ...prev,
+      styleReferenceImages: [...(prev.styleReferenceImages ?? []), ...nextFiles].slice(0, 3),
+    }));
+  };
+
   return (
     <section className="space-y-6">
       <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -507,7 +552,7 @@ export default function MergeStudioLinkPage() {
           <details className="mt-2">
             <summary className="cursor-pointer text-xs font-medium text-slate-400 hover:text-slate-600">操作指引</summary>
             <ol className="mt-2 list-inside list-decimal space-y-1 text-sm leading-6 text-slate-500">
-              <li>先上传参考图，点击反推元素</li>
+              <li>先上传需求截图，点击反推元素</li>
               <li>点击自动配色，并调整色卡</li>
               <li>点击丰富提示词</li>
               <li>点击开始生图</li>
@@ -564,7 +609,7 @@ export default function MergeStudioLinkPage() {
               />
             </label>
             <div className="space-y-2">
-              <span className="text-sm font-medium text-slate-700">参考图</span>
+              <span className="text-sm font-medium text-slate-700">需求截图</span>
               <div
                 tabIndex={0}
                 className="rounded-2xl border border-slate-200 bg-slate-50 p-4 focus-within:ring-2 focus-within:ring-blue-300"
@@ -685,6 +730,52 @@ export default function MergeStudioLinkPage() {
                 )}
               </div>
             </div>
+          </div>
+
+          {/* 风格参考图 */}
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="text-sm font-medium text-slate-700">风格参考图</span>
+                <span className="text-xs text-slate-400">（最多3张，生图时作为参考图2/3/4传给 DaVinci）</span>
+              </div>
+              <label className="shrink-0 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:border-blue-300 hover:text-blue-700">
+                上传
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={async (e) => {
+                    if (!e.target.files?.length) return;
+                    await handleStyleReferenceUpload(chain, e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+            {(chain.styleReferenceImages ?? []).length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(chain.styleReferenceImages ?? []).map((image) => (
+                  <div key={image.id} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <img src={image.dataUrl} alt={image.name} className="h-20 w-20 object-cover" />
+                    <button
+                      type="button"
+                      aria-label="删除风格参考图"
+                      onClick={() => {
+                        updateChain(chain.id, (prev) => ({
+                          ...prev,
+                          styleReferenceImages: (prev.styleReferenceImages ?? []).filter((item) => item.id !== image.id),
+                        }));
+                      }}
+                      className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] text-white opacity-0 shadow transition group-hover:opacity-100"
+                    >
+                      -
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mt-6 space-y-5">

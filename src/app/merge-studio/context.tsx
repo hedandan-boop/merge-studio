@@ -81,6 +81,7 @@ function normalizeProjectPalettes(project: MergeProjectData): MergeProjectData {
     ...project,
     chains: project.chains.map((chain) => ({
       ...chain,
+      styleReferenceImages: chain.styleReferenceImages ?? [],
       palette: normalizePalette(chain.palette),
       variants: autoPoolOverflow(chain.variants),
       paletteHistory: Array.isArray(chain.paletteHistory)

@@ -30,8 +30,11 @@ const keywordCache = new Map<string, { elements: string[]; ts: number }>();
 const KEYWORD_CACHE_TTL = 30 * 60 * 1000;
 
 function getDavinciApiKey(apiKey?: string) {
-  const key = apiKey?.trim() || process.env.DAVINCI_API_KEY?.trim();
-  return key && !key.includes("...") ? key : null;
+  const clientKey = apiKey?.trim();
+  if (clientKey && !clientKey.includes("...")) return clientKey;
+  const envKey = process.env.DAVINCI_API_KEY?.trim();
+  if (envKey && !envKey.includes("...")) return envKey;
+  return null;
 }
 
 function getDavinciCookieFallback() {
@@ -227,6 +230,7 @@ async function createNanoProTask(
   aspectRatio: "1:1" | "3:2",
   style: number = 1,
   davinciApiKey?: string,
+  styleReferenceDataUrls: string[] = [],
 ) {
   const refImage = await getReferenceImageInput(style);
 
@@ -235,7 +239,15 @@ async function createNanoProTask(
     refImage.buffer.byteOffset,
     refImage.buffer.byteOffset + refImage.buffer.byteLength,
   ) as ArrayBuffer;
-  fd.set("images", new Blob([refArrayBuf], { type: refImage.mime }), refImage.filename);
+  fd.append("images", new Blob([refArrayBuf], { type: refImage.mime }), refImage.filename);
+
+  for (let i = 0; i < Math.min(styleReferenceDataUrls.length, 3); i++) {
+    const decoded = decodeReferenceDataUrl(styleReferenceDataUrls[i]);
+    if (decoded) {
+      fd.append("images", new Blob([decoded.buffer], { type: decoded.mime }), `style-ref-${i + 1}.${decoded.mime.includes("jpeg") ? "jpg" : "png"}`);
+    }
+  }
+
   fd.set(
     "metadata",
     JSON.stringify({
@@ -367,9 +379,10 @@ async function generateOneImage(
   onProgress?: ProgressCallback,
   progressMin = 0,
   progressMax = 100,
+  styleReferenceDataUrls: string[] = [],
 ): Promise<ImagePair> {
   onProgress?.(progressMin, "提交生图任务…");
-  const taskId = await createNanoProTask(prompt, getSheetAspectRatio(iconCount), style, davinciApiKey);
+  const taskId = await createNanoProTask(prompt, getSheetAspectRatio(iconCount), style, davinciApiKey, styleReferenceDataUrls);
   const taskSubmitP = progressMin + Math.round((progressMax - progressMin) * 0.05);
   onProgress?.(taskSubmitP, "Nano-Pro 生图中…");
 
@@ -400,7 +413,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { theme, count = 1, apiKey, davinciApiKey, previousElements = [], styles = [1], elementsOverride = [], extraPrompt = "", rawPrompt = "" } = body as {
+  const { theme, count = 1, apiKey, davinciApiKey, previousElements = [], styles = [1], elementsOverride = [], extraPrompt = "", rawPrompt = "", styleReferenceImages = [] } = body as {
     theme?: string;
     count?: number;
     apiKey?: string;
@@ -410,6 +423,7 @@ export async function POST(req: NextRequest) {
     elementsOverride?: string[];
     extraPrompt?: string;
     rawPrompt?: string;
+    styleReferenceImages?: string[];
   };
 
   const normalizedTheme = theme?.trim();
@@ -482,8 +496,9 @@ export async function POST(req: NextRequest) {
           }
         }
 
+        const styleRefCount = Math.min(styleReferenceImages.length, 3);
         const useRawPrompt = rawPrompt.trim().length > 0;
-        const firstPrompt = useRawPrompt ? rawPrompt.trim() : buildThemeIconPrompt(normalizedTheme, elementBatches[0], extraPrompt);
+        const firstPrompt = useRawPrompt ? rawPrompt.trim() : buildThemeIconPrompt(normalizedTheme, elementBatches[0], extraPrompt, styleRefCount);
 
         send("progress", {
           percent: 30,
@@ -507,7 +522,7 @@ export async function POST(req: NextRequest) {
           for (let i = 0; i < imageCount; i++) {
             const idx = slotIdx;
             const batch = elementBatches[slotIdx];
-            const imgPrompt = useRawPrompt ? rawPrompt.trim() : buildThemeIconPrompt(normalizedTheme, batch, extraPrompt);
+            const imgPrompt = useRawPrompt ? rawPrompt.trim() : buildThemeIconPrompt(normalizedTheme, batch, extraPrompt, styleRefCount);
             slotIdx++;
 
             const slotMin = 45;
@@ -520,7 +535,7 @@ export async function POST(req: NextRequest) {
             };
 
             imagePromises.push(
-              generateOneImage(imgPrompt, batch.length, style, davinciApiKey, onSlotProgress, slotMin, slotMax),
+              generateOneImage(imgPrompt, batch.length, style, davinciApiKey, onSlotProgress, slotMin, slotMax, styleReferenceImages),
             );
           }
         }

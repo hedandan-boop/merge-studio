@@ -1,0 +1,2626 @@
+{
+  "img1_chain_001.png": {
+    "categories": [
+      "自然_矿石宝石",
+      "货币_金币资源"
+    ],
+    "theme": "蓝矿金币"
+  },
+  "img1_chain_002.png": {
+    "categories": [
+      "工具_维修建造",
+      "工具_绘画文具",
+      "交通_车辆"
+    ],
+    "theme": "车辆与工具"
+  },
+  "img1_chain_003.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "家具_家电厨电"
+    ],
+    "theme": "茶壶饮品"
+  },
+  "img1_chain_004.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "生活_医药保健"
+    ],
+    "theme": "茶饮药茶"
+  },
+  "img1_chain_005.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "生活_日用杂货"
+    ],
+    "theme": "茶叶滤器"
+  },
+  "img1_chain_006.png": {
+    "categories": [
+      "建筑_花园景观",
+      "家具_灯具装饰",
+      "节日_派对庆典"
+    ],
+    "theme": "花园凉亭"
+  },
+  "img1_chain_007.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观",
+      "节日_派对庆典"
+    ],
+    "theme": "玫瑰花"
+  },
+  "img1_chain_008.png": {
+    "categories": [
+      "自然_矿石宝石",
+      "建筑_花园景观",
+      "节日_派对庆典"
+    ],
+    "theme": "雕像石雕"
+  },
+  "img1_chain_009.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "家具_家电厨电",
+      "节日_圣诞万圣"
+    ],
+    "theme": "烤箱甜品"
+  },
+  "img1_chain_010.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典"
+    ],
+    "theme": "甜品蛋糕"
+  },
+  "img1_chain_011.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_圣诞万圣"
+    ],
+    "theme": "姜饼人"
+  },
+  "img1_chain_012.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "生活_日用杂货"
+    ],
+    "theme": "娃娃机"
+  },
+  "img1_chain_013.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "节日_派对庆典",
+      "生活_日用杂货"
+    ],
+    "theme": "抓娃娃机"
+  },
+  "img1_chain_014.png": {
+    "categories": [
+      "生活_旅行露营",
+      "娱乐_运动健身"
+    ],
+    "theme": "露营帐篷"
+  },
+  "img1_chain_015.png": {
+    "categories": [
+      "生活_旅行露营",
+      "服饰_衣帽鞋包"
+    ],
+    "theme": "背包行李"
+  },
+  "img1_chain_016.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "生活_旅行露营",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "露营烹饪"
+  },
+  "img1_chain_017.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "飞行器"
+  },
+  "img1_chain_018.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "建筑_商铺设施",
+      "节日_派对庆典"
+    ],
+    "theme": "酒吧饮品"
+  },
+  "img1_chain_019.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "节日_派对庆典"
+    ],
+    "theme": "酒水饮品"
+  },
+  "img1_chain_020.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "娱乐_运动健身"
+    ],
+    "theme": "飞镖靶"
+  },
+  "img1_chain_021.png": {
+    "categories": [
+      "娱乐_乐器音乐"
+    ],
+    "theme": "唱片音响"
+  },
+  "img1_chain_022.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "家具_灯具装饰"
+    ],
+    "theme": "展示柜台"
+  },
+  "img1_chain_023.png": {
+    "categories": [
+      "建筑_花园景观",
+      "建筑_商铺设施",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "雕像摆件"
+  },
+  "img1_chain_024.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "恐龙化石"
+  },
+  "img1_chain_025.png": {
+    "categories": [
+      "家具_家电厨电"
+    ],
+    "theme": "冰箱冷柜"
+  },
+  "img1_chain_026.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料",
+      "家具_家电厨电"
+    ],
+    "theme": "面包烤吐"
+  },
+  "img1_chain_027.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "食物_食材原料"
+    ],
+    "theme": "三明治汉堡"
+  },
+  "img1_chain_028.png": {
+    "categories": [
+      "食物_食材原料",
+      "食物_料理烹饪"
+    ],
+    "theme": "奶酪制作"
+  },
+  "img1_chain_029.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "食物_食材原料"
+    ],
+    "theme": "奶酪拼盘"
+  },
+  "img1_chain_030.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观",
+      "节日_派对庆典"
+    ],
+    "theme": "珊瑚装饰"
+  },
+  "img1_chain_031.png": {
+    "categories": [
+      "自然_矿石宝石",
+      "服饰_珠宝首饰"
+    ],
+    "theme": "贝壳珍珠"
+  },
+  "img1_chain_032.png": {
+    "categories": [
+      "服饰_珠宝首饰",
+      "节日_派对庆典"
+    ],
+    "theme": "珍珠饰品"
+  },
+  "img1_chain_033.png": {
+    "categories": [
+      "家具_桌椅柜架",
+      "建筑_花园景观"
+    ],
+    "theme": "木质家具"
+  },
+  "img1_chain_034.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料"
+    ],
+    "theme": "蓝莓甜品"
+  },
+  "img1_chain_035.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "生活_旅行露营",
+      "娱乐_运动健身"
+    ],
+    "theme": "背包行李"
+  },
+  "img1_chain_036.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "健身器材"
+  },
+  "img1_chain_037.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "娱乐_运动健身"
+    ],
+    "theme": "运动服饰"
+  },
+  "img1_chain_038.png": {
+    "categories": [
+      "自然_动物宠物",
+      "生活_旅行露营",
+      "建筑_房屋建筑"
+    ],
+    "theme": "宠物小屋"
+  },
+  "img1_chain_039.png": {
+    "categories": [
+      "自然_动物宠物",
+      "生活_日用杂货"
+    ],
+    "theme": "宠物护理"
+  },
+  "img1_chain_040.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "宠物玩具"
+  },
+  "img1_chain_041.png": {
+    "categories": [
+      "自然_动物宠物",
+      "生活_日用杂货",
+      "节日_派对庆典"
+    ],
+    "theme": "宠物食物"
+  },
+  "img1_chain_042.png": {
+    "categories": [
+      "交通_车辆",
+      "生活_旅行露营"
+    ],
+    "theme": "汽车交通"
+  },
+  "img1_chain_043.png": {
+    "categories": [
+      "娱乐_摄影艺术",
+      "生活_旅行露营"
+    ],
+    "theme": "望远镜观景"
+  },
+  "img1_chain_044.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "星座动物"
+  },
+  "img1_chain_045.png": {
+    "categories": [
+      "自然_矿石宝石",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "行星星球"
+  },
+  "img1_chain_046.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "建筑_商铺设施",
+      "交通_车辆"
+    ],
+    "theme": "冰淇淋车"
+  },
+  "img1_chain_047.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典"
+    ],
+    "theme": "冰淇淋甜品"
+  },
+  "img1_chain_048.png": {
+    "categories": [
+      "生活_日用杂货",
+      "食物_饮品茶咖"
+    ],
+    "theme": "冰块容器"
+  },
+  "img1_chain_049.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "生活_日用杂货"
+    ],
+    "theme": "邮箱信箱"
+  },
+  "img1_chain_050.png": {
+    "categories": [
+      "娱乐_摄影艺术",
+      "生活_旅行露营"
+    ],
+    "theme": "照片相册"
+  },
+  "img1_chain_051.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "节日_派对庆典"
+    ],
+    "theme": "爆炸玩具"
+  },
+  "img1_chain_052.png": {
+    "categories": [
+      "生活_旅行露营",
+      "建筑_商铺设施",
+      "建筑_花园景观",
+      "交通_车辆"
+    ],
+    "theme": "旅行纪念品"
+  },
+  "img1_chain_053.png": {
+    "categories": [
+      "节日_派对庆典",
+      "生活_书籍文具"
+    ],
+    "theme": "贺卡装饰"
+  },
+  "img1_chain_054.png": {
+    "categories": [
+      "节日_派对庆典",
+      "服饰_衣帽鞋包",
+      "服饰_珠宝首饰",
+      "建筑_花园景观",
+      "交通_车辆"
+    ],
+    "theme": "婚礼庆典"
+  },
+  "img1_chain_055.png": {
+    "categories": [
+      "自然_花卉植物",
+      "节日_派对庆典"
+    ],
+    "theme": "花束装饰"
+  },
+  "img1_chain_056.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "生活_旅行露营",
+      "娱乐_运动健身"
+    ],
+    "theme": "捕鱼工具"
+  },
+  "img1_chain_057.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "海洋生物"
+  },
+  "img1_chain_058.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "生活_日用杂货"
+    ],
+    "theme": "护肤美容"
+  },
+  "img1_chain_059.png": {
+    "categories": [
+      "工具_手工制作",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "陶罐修复"
+  },
+  "img1_chain_060.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "建筑_商铺设施"
+    ],
+    "theme": "咖啡甜品"
+  },
+  "img1_chain_061.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "节日_派对庆典"
+    ],
+    "theme": "咖啡饮品"
+  },
+  "img1_chain_062.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "家具_家电厨电"
+    ],
+    "theme": "咖啡制作"
+  },
+  "img1_chain_063.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "食物_食材原料",
+      "生活_日用杂货"
+    ],
+    "theme": "咖啡豆"
+  },
+  "img1_chain_064.png": {
+    "categories": [
+      "自然_矿石宝石",
+      "家具_灯具装饰"
+    ],
+    "theme": "水晶矿石"
+  },
+  "img1_chain_065.png": {
+    "categories": [
+      "自然_矿石宝石",
+      "服饰_珠宝首饰"
+    ],
+    "theme": "宝石晶体"
+  },
+  "img1_chain_066.png": {
+    "categories": [
+      "服饰_珠宝首饰",
+      "自然_矿石宝石",
+      "节日_派对庆典"
+    ],
+    "theme": "蓝色珠宝"
+  },
+  "img1_chain_067.png": {
+    "categories": [
+      "自然_矿石宝石",
+      "娱乐_玩具游戏",
+      "节日_派对庆典"
+    ],
+    "theme": "水晶占卜"
+  },
+  "img1_chain_068.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "货币_金币资源"
+    ],
+    "theme": "卡牌游戏"
+  },
+  "img1_chain_069.png": {
+    "categories": [
+      "食物_食材原料",
+      "建筑_房屋建筑"
+    ],
+    "theme": "干草农场"
+  },
+  "img1_chain_070.png": {
+    "categories": [
+      "食物_食材原料",
+      "节日_圣诞万圣"
+    ],
+    "theme": "南瓜蔬菜"
+  },
+  "img1_chain_071.png": {
+    "categories": [
+      "食物_食材原料",
+      "食物_烘焙甜品"
+    ],
+    "theme": "麦穗面团"
+  },
+  "img1_chain_072.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "食物_食材原料",
+      "节日_派对庆典"
+    ],
+    "theme": "啤酒酿造"
+  },
+  "img1_chain_073.png": {
+    "categories": [
+      "建筑_房屋建筑",
+      "建筑_商铺设施",
+      "节日_派对庆典"
+    ],
+    "theme": "稻草稻草人"
+  },
+  "img1_chain_074.png": {
+    "categories": [
+      "工具_维修建造",
+      "建筑_花园景观",
+      "交通_车辆"
+    ],
+    "theme": "园艺工具"
+  },
+  "img1_chain_075.png": {
+    "categories": [
+      "节日_派对庆典",
+      "娱乐_玩具游戏",
+      "生活_日用杂货"
+    ],
+    "theme": "派对桌椅"
+  },
+  "img1_chain_076.png": {
+    "categories": [
+      "节日_派对庆典",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "派对装饰"
+  },
+  "img1_chain_077.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料",
+      "节日_派对庆典"
+    ],
+    "theme": "独角兽蛋糕"
+  },
+  "img1_chain_078.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "生活_旅行露营"
+    ],
+    "theme": "化妆包"
+  },
+  "img1_chain_079.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "生活_日用杂货"
+    ],
+    "theme": "化妆用品"
+  },
+  "img1_chain_080.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "服饰_珠宝首饰",
+      "节日_派对庆典"
+    ],
+    "theme": "香水瓶"
+  },
+  "img1_chain_081.png": {
+    "categories": [
+      "交通_车辆",
+      "娱乐_运动健身"
+    ],
+    "theme": "赛车赛道"
+  },
+  "img1_chain_082.png": {
+    "categories": [
+      "交通_车辆",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "交通工具"
+  },
+  "img1_chain_083.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "交通_车辆",
+      "服饰_衣帽鞋包"
+    ],
+    "theme": "赛车装备"
+  },
+  "img1_chain_084.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "节日_派对庆典"
+    ],
+    "theme": "奖杯奖牌"
+  },
+  "img1_chain_085.png": {
+    "categories": [
+      "交通_车辆"
+    ],
+    "theme": "车钥匙"
+  },
+  "img1_chain_086.png": {
+    "categories": [
+      "生活_旅行露营",
+      "服饰_衣帽鞋包"
+    ],
+    "theme": "行李箱包"
+  },
+  "img1_chain_087.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "生活_旅行露营"
+    ],
+    "theme": "泳池玩具"
+  },
+  "img1_chain_088.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "生活_旅行露营"
+    ],
+    "theme": "眼镜帽包"
+  },
+  "img1_chain_089.png": {
+    "categories": [
+      "娱乐_摄影艺术",
+      "生活_旅行露营"
+    ],
+    "theme": "拍立得相机"
+  },
+  "img1_chain_090.png": {
+    "categories": [
+      "娱乐_摄影艺术",
+      "生活_旅行露营"
+    ],
+    "theme": "相册照片"
+  },
+  "img1_chain_091.png": {
+    "categories": [
+      "娱乐_摄影艺术",
+      "娱乐_乐器音乐",
+      "节日_派对庆典"
+    ],
+    "theme": "舞台剧院"
+  },
+  "img1_chain_092.png": {
+    "categories": [
+      "娱乐_乐器音乐"
+    ],
+    "theme": "乐器"
+  },
+  "img1_chain_093.png": {
+    "categories": [
+      "娱乐_乐器音乐",
+      "节日_派对庆典"
+    ],
+    "theme": "麦克风"
+  },
+  "img1_chain_094.png": {
+    "categories": [
+      "娱乐_乐器音乐",
+      "生活_书籍文具"
+    ],
+    "theme": "乐谱书籍"
+  },
+  "img1_chain_095.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "节日_派对庆典"
+    ],
+    "theme": "票券兑换"
+  },
+  "img1_chain_096.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "娱乐_玩具游戏",
+      "节日_派对庆典"
+    ],
+    "theme": "海盗船"
+  },
+  "img1_chain_097.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "自然_动物宠物",
+      "节日_派对庆典",
+      "货币_金币资源"
+    ],
+    "theme": "海盗冒险"
+  },
+  "img1_chain_098.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "生活_旅行露营",
+      "自然_花卉植物",
+      "货币_金币资源"
+    ],
+    "theme": "航海探险"
+  },
+  "img1_chain_099.png": {
+    "categories": [
+      "家具_桌椅柜架",
+      "家具_灯具装饰",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "儿童床"
+  },
+  "img1_chain_100.png": {
+    "categories": [
+      "服饰_衣帽鞋包"
+    ],
+    "theme": "粉色服饰"
+  },
+  "img1_chain_101.png": {
+    "categories": [
+      "生活_日用杂货",
+      "生活_医药保健",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "婴儿用品"
+  },
+  "img1_chain_102.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "生活_日用杂货"
+    ],
+    "theme": "儿童玩具"
+  },
+  "img1_chain_103.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "建筑_商铺设施"
+    ],
+    "theme": "网球场"
+  },
+  "img1_chain_104.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "生活_旅行露营"
+    ],
+    "theme": "网球装备"
+  },
+  "img1_chain_105.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "网球奖杯"
+  },
+  "img1_chain_106.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "网球计分"
+  },
+  "img1_chain_107.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "网球运动"
+  },
+  "img1_chain_108.png": {
+    "categories": [
+      "建筑_花园景观",
+      "娱乐_运动健身",
+      "节日_圣诞万圣"
+    ],
+    "theme": "滑雪场"
+  },
+  "img1_chain_109.png": {
+    "categories": [
+      "节日_圣诞万圣",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "雪人装饰"
+  },
+  "img1_chain_110.png": {
+    "categories": [
+      "交通_车辆",
+      "娱乐_运动健身"
+    ],
+    "theme": "雪地交通工具"
+  },
+  "img1_chain_111.png": {
+    "categories": [
+      "建筑_房屋建筑",
+      "节日_圣诞万圣"
+    ],
+    "theme": "冰雪城堡"
+  },
+  "img1_chain_112.png": {
+    "categories": [
+      "娱乐_玩具游戏"
+    ],
+    "theme": "积木方块"
+  },
+  "img1_chain_113.png": {
+    "categories": [
+      "娱乐_玩具游戏"
+    ],
+    "theme": "游戏机"
+  },
+  "img1_chain_114.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "生活_书籍文具"
+    ],
+    "theme": "游戏卡带"
+  },
+  "img1_chain_115.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "自然_花卉植物"
+    ],
+    "theme": "像素角色"
+  },
+  "img2_chain_001.png": {
+    "categories": [
+      "食物_食材原料",
+      "食物_料理烹饪"
+    ],
+    "theme": "沙拉食材"
+  },
+  "img2_chain_002.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "生活_日用杂货"
+    ],
+    "theme": "购物推车"
+  },
+  "img2_chain_003.png": {
+    "categories": [
+      "食物_食材原料",
+      "生活_日用杂货"
+    ],
+    "theme": "食品杂货"
+  },
+  "img2_chain_004.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "食物_食材原料"
+    ],
+    "theme": "果汁饮品"
+  },
+  "img2_chain_005.png": {
+    "categories": [
+      "娱乐_摄影艺术",
+      "工具_绘画文具"
+    ],
+    "theme": "绿幕摄影"
+  },
+  "img2_chain_006.png": {
+    "categories": [
+      "娱乐_摄影艺术"
+    ],
+    "theme": "电影制作"
+  },
+  "img2_chain_007.png": {
+    "categories": [
+      "娱乐_摄影艺术",
+      "节日_派对庆典"
+    ],
+    "theme": "电影奖项"
+  },
+  "img2_chain_008.png": {
+    "categories": [
+      "工具_绘画文具",
+      "生活_书籍文具",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "绘画工具"
+  },
+  "img2_chain_009.png": {
+    "categories": [
+      "工具_绘画文具",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "绘画艺术"
+  },
+  "img2_chain_010.png": {
+    "categories": [
+      "工具_手工制作",
+      "生活_日用杂货"
+    ],
+    "theme": "缝纫机"
+  },
+  "img2_chain_011.png": {
+    "categories": [
+      "工具_手工制作",
+      "服饰_衣帽鞋包",
+      "节日_圣诞万圣"
+    ],
+    "theme": "毛线编织"
+  },
+  "img2_chain_012.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "毛绒动物"
+  },
+  "img2_chain_013.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观",
+      "生活_旅行露营"
+    ],
+    "theme": "椰子树"
+  },
+  "img2_chain_014.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "娱乐_乐器音乐",
+      "节日_派对庆典",
+      "生活_旅行露营"
+    ],
+    "theme": "椰子饮品"
+  },
+  "img2_chain_015.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "建筑_花园景观"
+    ],
+    "theme": "沙滩玩具"
+  },
+  "img2_chain_016.png": {
+    "categories": [
+      "建筑_花园景观",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "沙堡"
+  },
+  "img2_chain_017.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "彩蛋小鸟"
+  },
+  "img2_chain_018.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "生活_日用杂货"
+    ],
+    "theme": "积木玩具"
+  },
+  "img2_chain_019.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "生活_书籍文具",
+      "节日_派对庆典"
+    ],
+    "theme": "职业角色"
+  },
+  "img2_chain_020.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "家具_家电厨电"
+    ],
+    "theme": "烤箱烘焙"
+  },
+  "img2_chain_021.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "交通_车辆",
+      "建筑_商铺设施"
+    ],
+    "theme": "披萨外卖"
+  },
+  "img2_chain_022.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "家具_家电厨电"
+    ],
+    "theme": "厨房工具"
+  },
+  "img2_chain_023.png": {
+    "categories": [
+      "食物_料理烹饪"
+    ],
+    "theme": "意大利面"
+  },
+  "img2_chain_024.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "生活_旅行露营"
+    ],
+    "theme": "机场柜台"
+  },
+  "img2_chain_025.png": {
+    "categories": [
+      "生活_旅行露营",
+      "交通_船舶飞行"
+    ],
+    "theme": "旅行出行"
+  },
+  "img2_chain_026.png": {
+    "categories": [
+      "交通_船舶飞行"
+    ],
+    "theme": "飞机直升机"
+  },
+  "img2_chain_027.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "服饰_衣帽鞋包",
+      "生活_旅行露营"
+    ],
+    "theme": "飞行制服"
+  },
+  "img2_chain_028.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_维修建造",
+      "自然_矿石宝石"
+    ],
+    "theme": "铁砧锻造"
+  },
+  "img2_chain_029.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "娱乐_运动健身"
+    ],
+    "theme": "武器装备"
+  },
+  "img2_chain_030.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "建筑_房屋建筑",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "盔甲城堡"
+  },
+  "img2_chain_031.png": {
+    "categories": [
+      "建筑_房屋建筑",
+      "建筑_商铺设施"
+    ],
+    "theme": "房门"
+  },
+  "img2_chain_032.png": {
+    "categories": [
+      "家具_桌椅柜架",
+      "生活_日用杂货"
+    ],
+    "theme": "床铺枕头"
+  },
+  "img2_chain_033.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "生活_日用杂货"
+    ],
+    "theme": "浴室清洁"
+  },
+  "img2_chain_034.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "橡皮鸭"
+  },
+  "img2_chain_035.png": {
+    "categories": [
+      "家具_桌椅柜架",
+      "服饰_化妆美容"
+    ],
+    "theme": "美容椅"
+  },
+  "img2_chain_036.png": {
+    "categories": [
+      "服饰_化妆美容"
+    ],
+    "theme": "染发造型"
+  },
+  "img2_chain_037.png": {
+    "categories": [
+      "工具_化妆美容",
+      "生活_日用杂货"
+    ],
+    "theme": "美发工具"
+  },
+  "img2_chain_038.png": {
+    "categories": [
+      "建筑_花园景观",
+      "自然_花卉植物"
+    ],
+    "theme": "温室花房"
+  },
+  "img2_chain_039.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料",
+      "自然_动物宠物"
+    ],
+    "theme": "蜂蜜甜品"
+  },
+  "img2_chain_040.png": {
+    "categories": [
+      "自然_花卉植物",
+      "节日_派对庆典"
+    ],
+    "theme": "花卉装饰"
+  },
+  "img2_chain_041.png": {
+    "categories": [
+      "交通_车辆",
+      "生活_旅行露营",
+      "娱乐_运动健身",
+      "建筑_房屋建筑"
+    ],
+    "theme": "冲浪旅行"
+  },
+  "img2_chain_042.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "生活_旅行露营",
+      "交通_船舶飞行"
+    ],
+    "theme": "潜水装备"
+  },
+  "img2_chain_043.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "娱乐_运动健身",
+      "生活_旅行露营"
+    ],
+    "theme": "水上运动"
+  },
+  "img2_chain_044.png": {
+    "categories": [
+      "家具_桌椅柜架",
+      "生活_书籍文具"
+    ],
+    "theme": "书桌椅子"
+  },
+  "img2_chain_045.png": {
+    "categories": [
+      "生活_书籍文具",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "立体书籍"
+  },
+  "img2_chain_046.png": {
+    "categories": [
+      "生活_书籍文具",
+      "工具_绘画文具"
+    ],
+    "theme": "笔记文具"
+  },
+  "img2_chain_047.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "食物_饮品茶咖"
+    ],
+    "theme": "茶馆商铺"
+  },
+  "img2_chain_048.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "食物_食材原料"
+    ],
+    "theme": "寿司料理"
+  },
+  "img2_chain_049.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "节日_派对庆典"
+    ],
+    "theme": "茶具饮品"
+  },
+  "img2_chain_050.png": {
+    "categories": [
+      "工具_手工制作",
+      "节日_派对庆典",
+      "生活_旅行露营"
+    ],
+    "theme": "扇子雨伞"
+  },
+  "img2_chain_051.png": {
+    "categories": [
+      "建筑_花园景观",
+      "自然_花卉植物"
+    ],
+    "theme": "日式庭院"
+  },
+  "img2_chain_052.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观"
+    ],
+    "theme": "竹子流水"
+  },
+  "img2_chain_053.png": {
+    "categories": [
+      "生活_日用杂货",
+      "服饰_衣帽鞋包"
+    ],
+    "theme": "毛巾浴袍"
+  },
+  "img2_chain_054.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "生活_日用杂货"
+    ],
+    "theme": "垃圾桶"
+  },
+  "img2_chain_055.png": {
+    "categories": [
+      "工具_维修建造",
+      "自然_动物宠物",
+      "娱乐_乐器音乐"
+    ],
+    "theme": "机器人"
+  },
+  "img2_chain_056.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "家具_灯具装饰",
+      "家具_桌椅柜架"
+    ],
+    "theme": "清洁家具"
+  },
+  "img2_chain_057.png": {
+    "categories": [
+      "交通_车辆",
+      "交通_船舶飞行"
+    ],
+    "theme": "消防交通"
+  },
+  "img2_chain_058.png": {
+    "categories": [
+      "工具_手工制作",
+      "节日_派对庆典"
+    ],
+    "theme": "火焰徽章"
+  },
+  "img2_chain_059.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "工具_维修建造",
+      "自然_动物宠物",
+      "节日_派对庆典"
+    ],
+    "theme": "消防装备"
+  },
+  "img2_chain_060.png": {
+    "categories": [
+      "工具_维修建造",
+      "建筑_商铺设施"
+    ],
+    "theme": "消防栓"
+  },
+  "img2_chain_061.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "家具_桌椅柜架"
+    ],
+    "theme": "桌游桌椅"
+  },
+  "img2_chain_062.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "节日_派对庆典"
+    ],
+    "theme": "棋子游戏"
+  },
+  "img2_chain_063.png": {
+    "categories": [
+      "工具_手工制作",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "陶艺拉坯"
+  },
+  "img2_chain_064.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_清洁打扫",
+      "生活_日用杂货"
+    ],
+    "theme": "陶器制作"
+  },
+  "img2_chain_065.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "动物雕像"
+  },
+  "img2_chain_066.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "家具_家电厨电",
+      "生活_旅行露营"
+    ],
+    "theme": "烧烤炉具"
+  },
+  "img2_chain_067.png": {
+    "categories": [
+      "食物_料理烹饪"
+    ],
+    "theme": "烤肉串"
+  },
+  "img2_chain_068.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "工具_维修建造",
+      "家具_家电厨电"
+    ],
+    "theme": "厨房工具"
+  },
+  "img2_chain_069.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "节日_派对庆典"
+    ],
+    "theme": "碳酸饮料"
+  },
+  "img2_chain_070.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "生活_书籍文具",
+      "生活_旅行露营"
+    ],
+    "theme": "公文背包"
+  },
+  "img2_chain_071.png": {
+    "categories": [
+      "工具_绘画文具",
+      "生活_书籍文具",
+      "货币_金币资源"
+    ],
+    "theme": "通讯设备"
+  },
+  "img2_chain_072.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "建筑_商铺设施"
+    ],
+    "theme": "橄榄球场"
+  },
+  "img2_chain_073.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "橄榄球装备"
+  },
+  "img2_chain_074.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "节日_派对庆典"
+    ],
+    "theme": "啦啦队"
+  },
+  "img2_chain_075.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "节日_派对庆典"
+    ],
+    "theme": "商铺摊位"
+  },
+  "img2_chain_076.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典"
+    ],
+    "theme": "甜品摊位"
+  },
+  "img2_chain_077.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "节日_派对庆典"
+    ],
+    "theme": "游乐设施"
+  },
+  "img2_chain_078.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "节日_派对庆典",
+      "自然_动物宠物"
+    ],
+    "theme": "气球造型"
+  },
+  "img2_chain_079.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_料理烹饪",
+      "家具_家电厨电"
+    ],
+    "theme": "巧克力酱"
+  },
+  "img2_chain_080.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "巧克力甜品"
+  },
+  "img2_chain_081.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典"
+    ],
+    "theme": "蛋糕甜品"
+  },
+  "img2_chain_082.png": {
+    "categories": [
+      "食物_食材原料",
+      "食物_料理烹饪"
+    ],
+    "theme": "黄油奶酪"
+  },
+  "img2_chain_083.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观",
+      "节日_派对庆典"
+    ],
+    "theme": "多肉植物"
+  },
+  "img2_chain_084.png": {
+    "categories": [
+      "建筑_花园景观",
+      "工具_清洁打扫",
+      "自然_花卉植物"
+    ],
+    "theme": "园艺工具"
+  },
+  "img2_chain_085.png": {
+    "categories": [
+      "自然_动物宠物",
+      "建筑_花园景观"
+    ],
+    "theme": "绿植动物"
+  },
+  "img2_chain_086.png": {
+    "categories": [
+      "自然_花卉植物",
+      "节日_派对庆典",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "仙人掌牛仔"
+  },
+  "img2_chain_087.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "生活_旅行露营",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "牛仔装备"
+  },
+  "img2_chain_088.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "建筑_房屋建筑"
+    ],
+    "theme": "西部木门"
+  },
+  "img2_chain_089.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "生活_日用杂货"
+    ],
+    "theme": "折扣广告"
+  },
+  "img2_chain_090.png": {
+    "categories": [
+      "家具_家电厨电",
+      "娱乐_乐器音乐"
+    ],
+    "theme": "电子设备"
+  },
+  "img2_chain_091.png": {
+    "categories": [
+      "工具_绘画文具",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "喷漆工具"
+  },
+  "img2_chain_092.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "滑板运动"
+  },
+  "img2_chain_093.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "娱乐_乐器音乐"
+    ],
+    "theme": "软泥怪物"
+  },
+  "img2_chain_094.png": {
+    "categories": [
+      "生活_医药保健"
+    ],
+    "theme": "急救箱"
+  },
+  "img2_chain_095.png": {
+    "categories": [
+      "生活_医药保健"
+    ],
+    "theme": "医疗支具"
+  },
+  "img2_chain_096.png": {
+    "categories": [
+      "生活_医药保健",
+      "服饰_衣帽鞋包"
+    ],
+    "theme": "医护装备"
+  },
+  "img2_chain_097.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "建筑_房屋建筑"
+    ],
+    "theme": "观测设备"
+  },
+  "img2_chain_098.png": {
+    "categories": [
+      "自然_花卉植物",
+      "节日_派对庆典"
+    ],
+    "theme": "天气图标"
+  },
+  "img2_chain_099.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "生活_旅行露营"
+    ],
+    "theme": "雨具服饰"
+  },
+  "img2_chain_100.png": {
+    "categories": [
+      "生活_旅行露营",
+      "生活_日用杂货",
+      "服饰_衣帽鞋包"
+    ],
+    "theme": "防晒用品"
+  },
+  "img2_chain_101.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "建筑_花园景观"
+    ],
+    "theme": "葡萄招牌"
+  },
+  "img2_chain_102.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "食物_料理烹饪",
+      "节日_派对庆典"
+    ],
+    "theme": "红酒拼盘"
+  },
+  "img2_chain_103.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_维修建造",
+      "家具_家电厨电",
+      "节日_派对庆典"
+    ],
+    "theme": "开瓶器"
+  },
+  "img2_chain_104.png": {
+    "categories": [
+      "工具_维修建造",
+      "娱乐_运动健身",
+      "生活_旅行露营"
+    ],
+    "theme": "自行车工具"
+  },
+  "img2_chain_105.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "交通_车辆"
+    ],
+    "theme": "自行车装备"
+  },
+  "img2_chain_106.png": {
+    "categories": [
+      "交通_车辆",
+      "娱乐_运动健身"
+    ],
+    "theme": "自行车"
+  },
+  "img2_chain_107.png": {
+    "categories": [
+      "工具_绘画文具",
+      "娱乐_玩具游戏",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "画板绘画"
+  },
+  "img2_chain_108.png": {
+    "categories": [
+      "自然_动物宠物",
+      "建筑_花园景观",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "动物与花园"
+  },
+  "img2_chain_109.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_维修建造",
+      "生活_日用杂货"
+    ],
+    "theme": "鞋匠工具"
+  },
+  "img2_chain_110.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "生活_日用杂货"
+    ],
+    "theme": "钱包背包"
+  },
+  "img2_chain_111.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "家具_桌椅柜架",
+      "节日_派对庆典"
+    ],
+    "theme": "茶具餐车"
+  },
+  "img2_chain_112.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典"
+    ],
+    "theme": "甜品点心"
+  },
+  "img2_chain_113.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料"
+    ],
+    "theme": "草莓果酱"
+  },
+  "img3_chain_001.png": {
+    "categories": [
+      "自然_动物宠物",
+      "节日_派对庆典"
+    ],
+    "theme": "宠物证书"
+  },
+  "img3_chain_002.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "猫咪玩具"
+  },
+  "img3_chain_003.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "猫咪玩偶"
+  },
+  "img3_chain_004.png": {
+    "categories": [
+      "自然_动物宠物",
+      "家具_家电厨电"
+    ],
+    "theme": "宠物喂食"
+  },
+  "img3_chain_005.png": {
+    "categories": [
+      "娱乐_乐器音乐",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "麦克风设备"
+  },
+  "img3_chain_006.png": {
+    "categories": [
+      "娱乐_乐器音乐"
+    ],
+    "theme": "音乐载体"
+  },
+  "img3_chain_007.png": {
+    "categories": [
+      "娱乐_乐器音乐"
+    ],
+    "theme": "乐器"
+  },
+  "img3_chain_008.png": {
+    "categories": [
+      "娱乐_乐器音乐",
+      "节日_派对庆典"
+    ],
+    "theme": "音响设备"
+  },
+  "img3_chain_009.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "家具_家电厨电"
+    ],
+    "theme": "洗衣设备"
+  },
+  "img3_chain_010.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "家具_家电厨电"
+    ],
+    "theme": "熨斗"
+  },
+  "img3_chain_011.png": {
+    "categories": [
+      "服饰_衣帽鞋包"
+    ],
+    "theme": "服装服饰"
+  },
+  "img3_chain_012.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观"
+    ],
+    "theme": "果树生长"
+  },
+  "img3_chain_013.png": {
+    "categories": [
+      "食物_食材原料",
+      "食物_料理烹饪",
+      "生活_日用杂货"
+    ],
+    "theme": "橄榄油"
+  },
+  "img3_chain_014.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "家具_家电厨电"
+    ],
+    "theme": "炊具锅具"
+  },
+  "img3_chain_015.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "食物_食材原料"
+    ],
+    "theme": "海鲜料理"
+  },
+  "img3_chain_016.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料"
+    ],
+    "theme": "珍珠甜品"
+  },
+  "img3_chain_017.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "建筑_房屋建筑"
+    ],
+    "theme": "银行建筑"
+  },
+  "img3_chain_018.png": {
+    "categories": [
+      "交通_车辆",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "火车模型"
+  },
+  "img3_chain_019.png": {
+    "categories": [
+      "工具_维修建造",
+      "建筑_商铺设施"
+    ],
+    "theme": "交通路障"
+  },
+  "img3_chain_020.png": {
+    "categories": [
+      "交通_车辆"
+    ],
+    "theme": "绿色车辆"
+  },
+  "img3_chain_021.png": {
+    "categories": [
+      "自然_动物宠物"
+    ],
+    "theme": "动物孵化"
+  },
+  "img3_chain_022.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观"
+    ],
+    "theme": "食人花"
+  },
+  "img3_chain_023.png": {
+    "categories": [
+      "服饰_珠宝首饰",
+      "节日_派对庆典"
+    ],
+    "theme": "珠宝首饰"
+  },
+  "img3_chain_024.png": {
+    "categories": [
+      "服饰_珠宝首饰",
+      "自然_矿石宝石",
+      "节日_派对庆典"
+    ],
+    "theme": "皇冠宝石"
+  },
+  "img3_chain_025.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "家具_灯具装饰"
+    ],
+    "theme": "化妆镜"
+  },
+  "img3_chain_026.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "服饰_珠宝首饰",
+      "节日_派对庆典"
+    ],
+    "theme": "发饰梳子"
+  },
+  "img3_chain_027.png": {
+    "categories": [
+      "家具_灯具装饰",
+      "建筑_房屋建筑"
+    ],
+    "theme": "窗户窗帘"
+  },
+  "img3_chain_028.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "生活_日用杂货"
+    ],
+    "theme": "睡衣睡帽"
+  },
+  "img3_chain_029.png": {
+    "categories": [
+      "自然_动物宠物",
+      "节日_派对庆典"
+    ],
+    "theme": "猫头鹰"
+  },
+  "img3_chain_030.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "商铺游乐"
+  },
+  "img3_chain_031.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "怪物角色"
+  },
+  "img3_chain_032.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "食物_食材原料",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "扭蛋食物"
+  },
+  "img3_chain_033.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "建筑_商铺设施"
+    ],
+    "theme": "街机游戏"
+  },
+  "img3_chain_034.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "生活_日用杂货"
+    ],
+    "theme": "餐具碗筷"
+  },
+  "img3_chain_035.png": {
+    "categories": [
+      "食物_料理烹饪"
+    ],
+    "theme": "中式美食"
+  },
+  "img3_chain_036.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "节日_派对庆典",
+      "自然_花卉植物"
+    ],
+    "theme": "果汁饮品"
+  },
+  "img3_chain_037.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典"
+    ],
+    "theme": "甜品点心"
+  },
+  "img3_chain_038.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "迷你高尔夫"
+  },
+  "img3_chain_039.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "交通_车辆"
+    ],
+    "theme": "雪球清扫"
+  },
+  "img3_chain_040.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "生活_旅行露营"
+    ],
+    "theme": "高尔夫球具"
+  },
+  "img3_chain_041.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "高尔夫球"
+  },
+  "img3_chain_042.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_维修建造",
+      "家具_桌椅柜架"
+    ],
+    "theme": "工作台"
+  },
+  "img3_chain_043.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_维修建造"
+    ],
+    "theme": "木工工具"
+  },
+  "img3_chain_044.png": {
+    "categories": [
+      "建筑_房屋建筑",
+      "建筑_花园景观",
+      "交通_船舶飞行"
+    ],
+    "theme": "房屋建筑"
+  },
+  "img3_chain_045.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "自然_动物宠物"
+    ],
+    "theme": "儿童玩具"
+  },
+  "img3_chain_046.png": {
+    "categories": [
+      "家具_桌椅柜架"
+    ],
+    "theme": "木质家具"
+  },
+  "img3_chain_047.png": {
+    "categories": [
+      "节日_派对庆典",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "面具舞台"
+  },
+  "img3_chain_048.png": {
+    "categories": [
+      "服饰_衣帽鞋包",
+      "节日_派对庆典"
+    ],
+    "theme": "红色礼服"
+  },
+  "img3_chain_049.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典"
+    ],
+    "theme": "面具蛋糕"
+  },
+  "img3_chain_050.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "节日_派对庆典",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "面具装饰"
+  },
+  "img3_chain_051.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "生活_书籍文具",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "演讲讲台"
+  },
+  "img3_chain_052.png": {
+    "categories": [
+      "生活_医药保健",
+      "工具_手工制作",
+      "交通_船舶飞行"
+    ],
+    "theme": "实验火箭"
+  },
+  "img3_chain_053.png": {
+    "categories": [
+      "生活_书籍文具",
+      "节日_派对庆典"
+    ],
+    "theme": "毕业典礼"
+  },
+  "img3_chain_054.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "家具_家电厨电"
+    ],
+    "theme": "收银机"
+  },
+  "img3_chain_055.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料",
+      "生活_日用杂货"
+    ],
+    "theme": "烘焙面包"
+  },
+  "img3_chain_056.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料"
+    ],
+    "theme": "酸奶甜品"
+  },
+  "img3_chain_057.png": {
+    "categories": [
+      "食物_食材原料",
+      "食物_料理烹饪"
+    ],
+    "theme": "奶酪薯片"
+  },
+  "img3_chain_058.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "节日_派对庆典",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "马戏帐篷"
+  },
+  "img3_chain_059.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "娱乐_乐器音乐"
+    ],
+    "theme": "玩具乐器"
+  },
+  "img3_chain_060.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "娱乐_运动健身",
+      "节日_派对庆典"
+    ],
+    "theme": "马戏表演"
+  },
+  "img3_chain_061.png": {
+    "categories": [
+      "自然_动物宠物",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "鱼缸宠物"
+  },
+  "img3_chain_062.png": {
+    "categories": [
+      "自然_动物宠物"
+    ],
+    "theme": "鱼类宠物"
+  },
+  "img3_chain_063.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "海底珊瑚"
+  },
+  "img3_chain_064.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "家具_桌椅柜架"
+    ],
+    "theme": "洗手池"
+  },
+  "img3_chain_065.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "生活_医药保健",
+      "节日_派对庆典"
+    ],
+    "theme": "牙刷牙具"
+  },
+  "img3_chain_066.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "生活_日用杂货"
+    ],
+    "theme": "美容修剪"
+  },
+  "img3_chain_067.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "生活_日用杂货"
+    ],
+    "theme": "清洁用品"
+  },
+  "img3_chain_068.png": {
+    "categories": [
+      "建筑_花园景观",
+      "自然_花卉植物"
+    ],
+    "theme": "花园围栏"
+  },
+  "img3_chain_069.png": {
+    "categories": [
+      "自然_花卉植物",
+      "家具_灯具装饰",
+      "节日_派对庆典"
+    ],
+    "theme": "花卉装饰"
+  },
+  "img3_chain_070.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "食物_食材原料",
+      "节日_派对庆典"
+    ],
+    "theme": "甜品蛋糕"
+  },
+  "img3_chain_071.png": {
+    "categories": [
+      "自然_动物宠物",
+      "自然_花卉植物",
+      "节日_派对庆典"
+    ],
+    "theme": "蝴蝶"
+  },
+  "img4_chain_001.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "足球球门"
+  },
+  "img4_chain_002.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "足球裁判"
+  },
+  "img4_chain_003.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "家具_家电厨电"
+    ],
+    "theme": "餐车推车"
+  },
+  "img4_chain_004.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "生活_日用杂货"
+    ],
+    "theme": "餐具摆盘"
+  },
+  "img4_chain_005.png": {
+    "categories": [
+      "建筑_房屋建筑",
+      "节日_圣诞万圣"
+    ],
+    "theme": "墓碑鬼屋"
+  },
+  "img4_chain_006.png": {
+    "categories": [
+      "节日_圣诞万圣",
+      "娱乐_玩具游戏",
+      "娱乐_乐器音乐"
+    ],
+    "theme": "幽灵万圣"
+  },
+  "img4_chain_007.png": {
+    "categories": [
+      "娱乐_玩具游戏",
+      "节日_圣诞万圣"
+    ],
+    "theme": "巫术玩偶"
+  },
+  "img4_chain_008.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "生活_旅行露营"
+    ],
+    "theme": "热气球篮"
+  },
+  "img4_chain_009.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "节日_派对庆典",
+      "娱乐_玩具游戏"
+    ],
+    "theme": "热气球"
+  },
+  "img4_chain_010.png": {
+    "categories": [
+      "交通_船舶飞行"
+    ],
+    "theme": "飞行飞艇"
+  },
+  "img4_chain_011.png": {
+    "categories": [
+      "娱乐_摄影艺术",
+      "节日_派对庆典"
+    ],
+    "theme": "热气球"
+  },
+  "img4_chain_012.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观"
+    ],
+    "theme": "果树"
+  },
+  "img4_chain_013.png": {
+    "categories": [
+      "食物_饮品茶咖",
+      "生活_日用杂货"
+    ],
+    "theme": "橙汁饮品"
+  },
+  "img4_chain_014.png": {
+    "categories": [
+      "工具_手工制作",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "刺绣工具"
+  },
+  "img4_chain_015.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "生活_日用杂货"
+    ],
+    "theme": "烘焙包袋"
+  },
+  "img4_chain_016.png": {
+    "categories": [
+      "工具_手工制作",
+      "生活_日用杂货"
+    ],
+    "theme": "缝纫工具"
+  },
+  "img4_chain_017.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "交通_车辆",
+      "节日_派对庆典"
+    ],
+    "theme": "墨西哥美食"
+  },
+  "img4_chain_018.png": {
+    "categories": [
+      "食物_料理烹饪"
+    ],
+    "theme": "墨西哥料理"
+  },
+  "img4_chain_019.png": {
+    "categories": [
+      "节日_派对庆典",
+      "娱乐_乐器音乐",
+      "服饰_衣帽鞋包",
+      "食物_料理烹饪"
+    ],
+    "theme": "墨西哥风情"
+  },
+  "img4_chain_020.png": {
+    "categories": [
+      "家具_家电厨电",
+      "服饰_化妆美容"
+    ],
+    "theme": "美甲工具"
+  },
+  "img4_chain_021.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "节日_派对庆典"
+    ],
+    "theme": "化妆品"
+  },
+  "img4_chain_022.png": {
+    "categories": [
+      "服饰_化妆美容",
+      "生活_日用杂货"
+    ],
+    "theme": "美甲工具"
+  },
+  "img4_chain_023.png": {
+    "categories": [
+      "服饰_化妆美容"
+    ],
+    "theme": "美甲工具"
+  },
+  "img4_chain_024.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "生活_书籍文具"
+    ],
+    "theme": "投票设备"
+  },
+  "img4_chain_025.png": {
+    "categories": [
+      "节日_派对庆典",
+      "生活_日用杂货"
+    ],
+    "theme": "投票活动"
+  },
+  "img4_chain_026.png": {
+    "categories": [
+      "生活_书籍文具",
+      "节日_派对庆典"
+    ],
+    "theme": "投票选举"
+  },
+  "img4_chain_027.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "射箭靶子"
+  },
+  "img4_chain_028.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_维修建造"
+    ],
+    "theme": "弩箭工具"
+  },
+  "img4_chain_029.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_绘画文具",
+      "生活_旅行露营"
+    ],
+    "theme": "皮革工具"
+  },
+  "img4_chain_030.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "射箭靶标"
+  },
+  "img4_chain_031.png": {
+    "categories": [
+      "工具_手工制作",
+      "生活_书籍文具",
+      "家具_桌椅柜架"
+    ],
+    "theme": "陶艺工作台"
+  },
+  "img4_chain_032.png": {
+    "categories": [
+      "工具_维修建造"
+    ],
+    "theme": "维修工具"
+  },
+  "img4_chain_033.png": {
+    "categories": [
+      "娱乐_乐器音乐",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "雕塑艺术"
+  },
+  "img4_chain_034.png": {
+    "categories": [
+      "自然_花卉植物",
+      "节日_派对庆典"
+    ],
+    "theme": "蓝色花卉"
+  },
+  "img4_chain_035.png": {
+    "categories": [
+      "生活_书籍文具",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "相册书籍"
+  },
+  "img4_chain_036.png": {
+    "categories": [
+      "家具_桌椅柜架",
+      "节日_派对庆典",
+      "自然_花卉植物"
+    ],
+    "theme": "餐桌布置"
+  },
+  "img4_chain_037.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典",
+      "服饰_珠宝首饰"
+    ],
+    "theme": "甜品戒指"
+  },
+  "img4_chain_038.png": {
+    "categories": [
+      "自然_花卉植物",
+      "节日_派对庆典"
+    ],
+    "theme": "情人节礼物"
+  },
+  "img4_chain_039.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "家具_家电厨电"
+    ],
+    "theme": "煎蛋工具"
+  },
+  "img4_chain_040.png": {
+    "categories": [
+      "食物_料理烹饪",
+      "食物_食材原料"
+    ],
+    "theme": "便当料理"
+  },
+  "img4_chain_041.png": {
+    "categories": [
+      "家具_家电厨电",
+      "生活_日用杂货"
+    ],
+    "theme": "温控设备"
+  },
+  "img4_chain_042.png": {
+    "categories": [
+      "工具_清洁打扫",
+      "家具_家电厨电"
+    ],
+    "theme": "扫地机器人"
+  },
+  "img4_chain_043.png": {
+    "categories": [
+      "家具_家电厨电",
+      "工具_维修建造"
+    ],
+    "theme": "电池插座"
+  },
+  "img4_chain_044.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_花园景观"
+    ],
+    "theme": "秋季树木"
+  },
+  "img4_chain_045.png": {
+    "categories": [
+      "自然_花卉植物",
+      "建筑_房屋建筑",
+      "节日_派对庆典"
+    ],
+    "theme": "蘑菇房屋"
+  },
+  "img4_chain_046.png": {
+    "categories": [
+      "自然_花卉植物",
+      "生活_书籍文具",
+      "节日_派对庆典"
+    ],
+    "theme": "秋季落叶"
+  },
+  "img4_chain_047.png": {
+    "categories": [
+      "自然_动物宠物",
+      "节日_派对庆典"
+    ],
+    "theme": "松果动物"
+  },
+  "img4_chain_048.png": {
+    "categories": [
+      "建筑_商铺设施",
+      "娱乐_摄影艺术"
+    ],
+    "theme": "电影院"
+  },
+  "img4_chain_049.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "建筑_商铺设施",
+      "节日_派对庆典"
+    ],
+    "theme": "爆米花"
+  },
+  "img4_chain_050.png": {
+    "categories": [
+      "建筑_房屋建筑",
+      "建筑_商铺设施"
+    ],
+    "theme": "灯塔建筑"
+  },
+  "img4_chain_051.png": {
+    "categories": [
+      "交通_船舶飞行"
+    ],
+    "theme": "船舶"
+  },
+  "img4_chain_052.png": {
+    "categories": [
+      "交通_船舶飞行",
+      "工具_维修建造"
+    ],
+    "theme": "绳结锚具"
+  },
+  "img4_chain_053.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "建筑_房屋建筑",
+      "节日_圣诞万圣"
+    ],
+    "theme": "姜饼屋"
+  },
+  "img4_chain_054.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "娱乐_玩具游戏",
+      "节日_派对庆典"
+    ],
+    "theme": "糖果甜点"
+  },
+  "img4_chain_055.png": {
+    "categories": [
+      "食物_烘焙甜品",
+      "节日_派对庆典"
+    ],
+    "theme": "华夫甜品"
+  },
+  "img4_chain_056.png": {
+    "categories": [
+      "交通_车辆",
+      "生活_日用杂货"
+    ],
+    "theme": "搬运运输"
+  },
+  "img4_chain_057.png": {
+    "categories": [
+      "生活_书籍文具",
+      "生活_日用杂货",
+      "工具_绘画文具"
+    ],
+    "theme": "书籍文具"
+  },
+  "img4_chain_058.png": {
+    "categories": [
+      "工具_手工制作",
+      "工具_维修建造",
+      "生活_旅行露营"
+    ],
+    "theme": "胶带绳布"
+  },
+  "img4_chain_059.png": {
+    "categories": [
+      "建筑_房屋建筑"
+    ],
+    "theme": "房屋建筑"
+  },
+  "img4_chain_060.png": {
+    "categories": [
+      "建筑_房屋建筑",
+      "生活_书籍文具"
+    ],
+    "theme": "砖房书屋"
+  },
+  "img4_chain_061.png": {
+    "categories": [
+      "家具_桌椅柜架",
+      "工具_手工制作"
+    ],
+    "theme": "瓷砖家具"
+  },
+  "img4_chain_062.png": {
+    "categories": [
+      "自然_动物宠物",
+      "自然_花卉植物",
+      "节日_派对庆典"
+    ],
+    "theme": "彩绘玻璃"
+  },
+  "img4_chain_063.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "生活_旅行露营"
+    ],
+    "theme": "运动背包"
+  },
+  "img4_chain_064.png": {
+    "categories": [
+      "娱乐_运动健身"
+    ],
+    "theme": "棒球运动"
+  },
+  "img4_chain_065.png": {
+    "categories": [
+      "娱乐_运动健身",
+      "生活_书籍文具"
+    ],
+    "theme": "棒球战术"
+  }
+}

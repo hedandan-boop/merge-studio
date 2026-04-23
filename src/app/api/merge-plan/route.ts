@@ -16,6 +16,7 @@ type RequestBody = {
   chainName?: string;
   itemCount?: number;
   images?: string[];
+  styleReferenceImages?: string[];
   briefElements?: string[];
   palettePrompt?: string;
   previousPalettePrompt?: string;
@@ -169,6 +170,7 @@ function getPlannerPromptText(args: {
   briefElements: string[];
   palettePrompt: string;
   previousPalettePrompt?: string;
+  styleRefCount?: number;
 }) {
   if (args.imagesCount > 0) {
     return buildReferenceReversePrompt(args.itemCount);
@@ -187,6 +189,7 @@ function getPlannerPromptText(args: {
       itemCount: args.itemCount,
       briefElements: args.briefElements,
       palettePrompt: args.palettePrompt,
+      hasStyleReference: (args.styleRefCount ?? 0) > 0,
     });
   }
   return [
@@ -236,6 +239,9 @@ export async function POST(req: NextRequest) {
         ? briefElements.slice(0, itemCount)
         : fallbackPrompts(chainName, itemCount);
     const fallbackDetailedList = fallbackDetailedElements(fallbackPromptList);
+    const styleRefImages = Array.isArray(body.styleReferenceImages)
+      ? body.styleReferenceImages.filter(Boolean).slice(0, 3)
+      : [];
     debugPromptUsed = getPlannerPromptText({
       mode,
       overallTheme,
@@ -246,6 +252,7 @@ export async function POST(req: NextRequest) {
       briefElements,
       palettePrompt,
       previousPalettePrompt,
+      styleRefCount: styleRefImages.length,
     });
 
     const client = getOpenAICompatibleClient(body.apiKey);
@@ -266,6 +273,11 @@ export async function POST(req: NextRequest) {
     for (const image of images) {
       userParts.push({ type: "image_url", image_url: { url: image } });
     }
+    if (mode === "enrich" && styleRefImages.length > 0) {
+      for (const img of styleRefImages) {
+        userParts.push({ type: "image_url", image_url: { url: img } });
+      }
+    }
     userParts.push({
       type: "text",
       text: debugPromptUsed,
@@ -273,7 +285,7 @@ export async function POST(req: NextRequest) {
 
     const completion = await client.chat.completions.create({
       model: getGeminiModel(),
-      temperature: mode === "palette" ? 0.9 : 0.5,
+      temperature: mode === "palette" ? 0.9 : mode === "enrich" ? 0.85 : 0.5,
       messages: [{ role: "user", content: userParts as never }],
     });
 
