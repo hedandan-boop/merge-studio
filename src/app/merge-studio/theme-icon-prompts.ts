@@ -7,14 +7,53 @@ export function getSheetAspectRatio(iconCount: number) {
 }
 
 function buildStyleSourceLine(styleRefCount: number) {
-  if (styleRefCount <= 0) return "参考图1的风格";
-  const refs = Array.from({ length: styleRefCount }, (_, i) => `图${i + 2}`);
-  return `严格遵循参考${refs.join("和")}的艺术风格和升级逻辑`;
+  if (styleRefCount <= 0) return "严格参考图1的造型风格和渲染质感";
+  const refs = Array.from({ length: styleRefCount }, (_, i) => {
+    const n = i + 2;
+    return `参考图${n}`;
+  });
+  return `严格参考图1的造型风格和渲染质感，并严格遵循${refs.join("和")}的升级思路、造型变化和元素摆放构图`;
 }
 
 function buildElementLines(elements: string[]) {
   return elements.map((item, index) => `${index + 1}. ${item}`).join("\n");
 }
+
+const FIXED_POSITIVE_STYLE = [
+  "casual mobile game asset, merge game icon, warm cartoon style like high-quality mobile game icons",
+  "造型：solid chunky compact form, simple bold silhouette, 造型敦实饱满，轮廓简洁有力，一眼能看清是什么物品",
+  "结构：主体是一个完整的实心块状物体，没有镂空没有穿透，所有部件紧密连接成一个整体",
+  "表面：warm smooth finish, clean color areas with soft warm shading at edges",
+  "光影：warm golden lighting, warm highlights, warm brown shadows, cozy cheerful mood",
+  "色彩：vibrant warm saturated colors, clean distinct color blocks, warm harmonious palette",
+  "构图：每级只有一个紧凑主体占据画面中心80%以上，视觉重心稳定居中，主次分明",
+  "视角：isometric view, 2.5D等轴测斜45度俯视",
+  "背景：isolated on clean warm white background",
+].join("\n");
+
+const FIXED_NEGATIVE_PROMPT = [
+  "=== Negative Prompt ===",
+  "low quality, low resolution, blurry, pixelated, noisy, grainy, artifact, bad rendering, jagged edges,",
+  "realistic, photorealistic, hyperrealistic, gritty, dark style, gloomy, vintage, sepia, grayscale, monochromatic,",
+  "3D render, CG render, CAD model, Blender, Maya, Unreal Engine, Unity,",
+  "plastic shiny, metallic sheen, chrome, mirror reflection, sharp specular highlights, glossy,",
+  "rubber, silicone, latex, inflatable, balloon-like, clay, claymation, plasticine, play-doh, polymer clay,",
+  "cool lighting, cold colors, gray shadows, blue shadows, neutral lighting,",
+  "visible brushstrokes, painterly, watercolor, oil painting,",
+  "openwork, filigree, lattice, cutout, hollow, perforated, lace, intricate patterns, delicate details,",
+  "sketch, drawing, flat illustration, anime, manga, comic book,",
+  "worn, aged, dirty, dusty, rusty, damaged, broken, cracked, scratches, rough texture,",
+  "realistic wood grain, realistic fabric wrinkles, realistic metal, leather grain,",
+  "scattered objects, loose items, multiple separate items in one cell, cluttered composition,",
+  "harsh shadows, deep shadows, overexposed, underexposed, flat lighting,",
+  "busy background, cluttered background, complex background, dark background,",
+  "text, watermark, signature, logo, frame, border,",
+  "illogical progression, random parts, disjointed elements, incoherent assembly,",
+  "unrelated additions, abrupt change, nonsensical combination, fragmented item,",
+  "loose arrangement, overlapping without purpose, clunky design, awkward shape,",
+  "excessive details, shapeless, generic design, repetitive elements, unidentifiable object,",
+  "thin legs, thin supports, spindly, elongated proportions, realistic proportions",
+].join("\n");
 
 export function buildThemeIconPrompt(
   theme: string,
@@ -28,48 +67,33 @@ export function buildThemeIconPrompt(
   return [
     `（第一部分：核心风格与全局要求）`,
     ``,
-    `主题：一套（${iconCount}）级的"${theme}"主题生成器合并链图标。`,
+    `主题：一套（${iconCount}）级的"${theme}"主题 merge game 合并链图标。`,
     ``,
     `核心艺术风格：`,
-    `· 灵感来源：${styleSource}。`,
-    `· 造型风格（最高优先级）：`,
-    `  - 极度卡通化的3D积木玩具风格，像棉花糖/气球一样膨胀、圆鼓鼓、软润饱满`,
-    `  - 所有边缘和转角都是极大的圆弧倒角，没有任何锐角`,
-    `  - 表面完全光滑，像塑料玩具一样干净，零纹理`,
-    `  - 造型极度概括简化，只保留最核心的外轮廓特征，省略一切内部结构和细节`,
-    `  - 整体比例矮胖敦实 (Stubby, Chunky)，宽高比接近1:1`,
-    `· 色彩风格（最高优先级）：`,
-    `  - 必须使用100%纯度的高饱和糖果色填充，像乐高积木一样鲜艳`,
-    `  - 每个色块是完全均匀的纯色，不允许渐变过渡`,
-    `  - 统一左上角强定向光源，亮面是同色+白色，暗面是同色加深，绝不加灰`,
-    extraPrompt?.trim() ? `  - 色彩方案：${extraPrompt.trim()}` : "",
-    `· 升级表现（关键）：`,
-    `  - 每一级都必须有令人惊喜的形态跳跃，而不是简单加个小配件`,
-    `  - 基础形态应该随等级进化：小物件→中型物件→大型物件→复合结构`,
-    `  - 高级别可以从单个物品升级到场景/工坊/套组`,
-    `  - 每级的体积感要有明显递增，低级小巧，高级厚重`,
+    `· 灵感来源：${styleSource}`,
+    `· ${FIXED_POSITIVE_STYLE}`,
+    extraPrompt?.trim() ? `· 色彩方案（必须严格遵循，色号和饱和度不可偏离）：\n${extraPrompt.trim()}` : "",
     ``,
-    `=== 绝对禁止（Negative Prompt，违反任何一条即作废）===`,
-    `  - 禁止任何写实材质纹理（木纹、金属反射、布纹、皮革纹等）`,
-    `  - 禁止渐变色、色彩过渡、柔和晕染`,
-    `  - 禁止灰调、暗调、脏色、低饱和度、发黄发灰的颜色`,
-    `  - 禁止任何滤镜效果、暖色调偏移、复古色调`,
-    `  - 禁止黑色描边和轮廓线`,
-    `  - 禁止复杂的内部结构线、细小零件、密集装饰`,
-    `  - 禁止出现任何中文、英文或数字文字`,
-    `  - 背景必须是纯白色 #FFFFFF，不允许有任何偏色、阴影、渐变或氛围光`,
+    `· 升级设计原则（参考标准合成物的设计规律）：`,
+    `  - 每级只有一个紧凑主体，附属元素必须嵌入/融合在主体结构上，绝不能散落摆放`,
+    `  - 体积逐级递增：1级小巧扁平 → 中级立体饱满 → 高级厚重庞大`,
+    `  - 结构演化路径：简单零件 → 带支架/桌腿的独立物品 → 带抽屉/功能区的复合结构`,
+    `  - 高级别通过主体本身变大变复杂来升级（加抽屉、加背板、加功能区），不是旁边摆更多东西`,
+    `  - 相邻级别朝向不同`,
+    `  - 每级造型必须高度概括简化，像积木一样利落规整`,
+    `  - 每级颜色必须严格使用色卡中指定的色号和饱和度，不可自行降低饱和度或偏灰偏暗`,
     ``,
-    `· 视角：2.5D等轴测视角（斜45度俯视）。`,
+    FIXED_NEGATIVE_PROMPT,
     ``,
     `（第二部分：逐级生成内容）`,
     ``,
-    `请严格按照以下${iconCount}个等级的描述和顺序生成，每一级都要有惊喜感的形态跳跃：`,
+    `请严格按照以下${iconCount}个等级的描述和顺序生成。每个格子里只能有一个主体物品，绝对不能出现两个独立物品并排：`,
     buildElementLines(elements),
     ``,
     `输出要求：`,
     iconCount > 9
       ? `生成 1 张 3:2 横图，容纳全部图标，整体排版清晰。`
       : `生成 1 张 1:1 正方形 2K 图，采用${iconCount <= 6 ? " 2行3列" : " 9宫格"}版式。`,
-    `背景必须是纯白色 #FFFFFF，绝对干净无任何偏色。`,
+    `背景纯白色 #FFFFFF。`,
   ].filter(Boolean).join("\n");
 }

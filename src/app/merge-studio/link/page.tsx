@@ -178,12 +178,39 @@ export default function MergeStudioLinkPage() {
     setGen({ loading: true, progress: 0, label: `开始为 ${chain.name} 生成 ${variantTotal} 版草图…`, error: "" });
 
     try {
+      // Auto-match style references if none uploaded
+      let autoStyleRefs: string[] = (chain.styleReferenceImages ?? []).map((it) => it.dataUrl).slice(0, 3);
+      if (autoStyleRefs.length === 0) {
+        setGen((p) => ({ ...p, progress: 1, label: "自动匹配风格参考图…" }));
+        try {
+          const matchRes = await fetch("/api/match-style", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ theme: chain.name, count: 2 }),
+          });
+          if (matchRes.ok) {
+            const matchData = await matchRes.json();
+            autoStyleRefs = (matchData.matches ?? []).map((m: { dataUrl: string }) => m.dataUrl).slice(0, 2);
+            if (autoStyleRefs.length > 0) {
+              pushActivityLog({
+                stage: "system",
+                title: "自动匹配风格参考图",
+                status: "info",
+                summary: `已从标准库中匹配 ${autoStyleRefs.length} 条相似链作为风格参考。`,
+                lines: (matchData.matches ?? []).map((m: { theme: string; score: number }) => `${m.theme} (相似度:${m.score})`),
+              });
+            }
+          }
+        } catch { /* ignore match errors */ }
+      }
+
       const existingMaxIndex = Math.max(0, ...chain.variants.map((v) => v.variantIndex));
       for (let vi = existingMaxIndex + 1; vi <= existingMaxIndex + variantTotal; vi += 1) {
         const promptText = buildThemeIconPrompt(
           `${project.settings.overallTheme} · ${chain.name}`,
           chain.items.map((it) => it.detailedPrompt || it.prompt),
           chain.colorPromptText || buildPaletteAnalysisPrompt(chain.palette),
+          autoStyleRefs.length,
         );
         const logId = pushActivityLog({
           stage: "sketch",
@@ -213,7 +240,7 @@ export default function MergeStudioLinkPage() {
             elementsOverride: chain.items.map((it) => it.detailedPrompt || it.prompt),
             extraPrompt: chain.colorPromptText || buildPaletteAnalysisPrompt(chain.palette),
             referenceImages: chain.referenceImages.map((it) => it.dataUrl).slice(0, 1),
-            styleReferenceImages: (chain.styleReferenceImages ?? []).map((it) => it.dataUrl).slice(0, 3),
+            styleReferenceImages: autoStyleRefs,
             ...(davinciApiKey ? { davinciApiKey } : {}),
           }),
         });
@@ -389,6 +416,7 @@ export default function MergeStudioLinkPage() {
           chainName: chain.name,
           itemCount: chain.itemCount,
           images: mode === "reference" ? chain.referenceImages.map((item) => item.dataUrl) : [],
+          styleReferenceImages: mode === "enrich" ? (chain.styleReferenceImages ?? []).map((item) => item.dataUrl).slice(0, 3) : [],
           briefElements: effectiveBriefElements,
           palettePrompt,
           previousPalettePrompt,

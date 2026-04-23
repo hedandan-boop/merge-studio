@@ -457,6 +457,101 @@ export default function MergeStudioSketchPage() {
     [updateChain],
   );
 
+  const handleExportToPS = useCallback(
+    async (chainId: string, variantId: string, chainName: string) => {
+      const chain = project.chains.find((c) => c.id === chainId);
+      const variant = chain?.variants.find((v) => v.id === variantId);
+      if (!variant) return;
+
+      const icons = variant.icons.filter((ic) => ic.imageUrl);
+      let sent = 0;
+      for (let i = 0; i < icons.length; i++) {
+        const icon = icons[i];
+        try {
+          let imageBase64 = icon.imageUrl;
+          if (!imageBase64.startsWith("data:")) {
+            const res = await fetch(imageBase64);
+            const blob = await res.blob();
+            imageBase64 = await new Promise<string>((resolve) => {
+              const fr = new FileReader();
+              fr.onloadend = () => resolve(fr.result as string);
+              fr.readAsDataURL(blob);
+            });
+          }
+
+          const fd = new FormData();
+          fd.set("image_base64", imageBase64);
+          fd.set("chain_id", chainId);
+          fd.set("variant_id", variantId);
+          fd.set("icon_index", String(i));
+          fd.set("icon_level", String(i + 1));
+          fd.set("chain_name", chainName);
+
+          await fetch("http://localhost:8000/api/receive-from-studio", {
+            method: "POST",
+            body: fd,
+          });
+          sent++;
+        } catch {
+          console.warn(`导入PS失败: ${chainName} 第${i + 1}级`);
+        }
+      }
+
+      if (sent > 0) {
+        pushActivityLog({
+          stage: "system",
+          title: `导入PS: ${chainName}`,
+          status: "success",
+          summary: `已将 ${sent} 个图标发送到 Photoshop（localhost:8000）`,
+        });
+      }
+    },
+    [project.chains, pushActivityLog],
+  );
+
+  // Poll PS backend for returned images
+  useEffect(() => {
+    const poll = setInterval(async () => {
+      try {
+        const res = await fetch("http://localhost:8000/api/returned-images");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.items?.length) return;
+
+        for (const item of data.items) {
+          const detailRes = await fetch(`http://localhost:8000/api/returned-images/${item.key}`);
+          if (!detailRes.ok) continue;
+          const detail = await detailRes.json();
+
+          updateChain(detail.chain_id, (c) => ({
+            ...c,
+            variants: c.variants.map((v) => {
+              if (v.id !== detail.variant_id) return v;
+              return {
+                ...v,
+                icons: v.icons.map((ic, idx) => {
+                  if (idx !== detail.icon_index) return ic;
+                  return { ...ic, imageUrl: detail.image_base64 };
+                }),
+              };
+            }),
+          }));
+
+          pushActivityLog({
+            stage: "system",
+            title: "PS回传更新",
+            status: "success",
+            summary: `第${detail.icon_index + 1}级图标已从PS更新`,
+          });
+        }
+      } catch {
+        // PS backend not running, ignore
+      }
+    }, 3000);
+
+    return () => clearInterval(poll);
+  }, [updateChain, pushActivityLog]);
+
   const handleSelectAllInVariant = useCallback(
     (variant: ChainVariant) => {
       const ids = variant.icons.filter((ic) => ic.imageUrl).map((ic) => ic.id);
@@ -1497,6 +1592,17 @@ export default function MergeStudioSketchPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-6">
+                          <button
+                            type="button"
+                            onClick={() => handleExportToPS(chain.id, variant.id, chain.name)}
+                            className="flex items-center gap-1 text-[11px] font-medium text-emerald-500 transition-colors hover:text-emerald-700"
+                          >
+                            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
+                              <rect x="2" y="2" width="12" height="12" rx="2" />
+                              <path d="M5 6h2v4H5zM9 5h2v5H9z" fill="currentColor" stroke="none" />
+                            </svg>
+                            导入PS
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleMoveToPool(chain.id, variant.id)}
