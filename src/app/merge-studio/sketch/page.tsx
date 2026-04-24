@@ -458,17 +458,11 @@ export default function MergeStudioSketchPage() {
   );
 
   const handleExportToPS = useCallback(
-    async (chainId: string, variantId: string, chainName: string) => {
-      const chain = project.chains.find((c) => c.id === chainId);
-      const variant = chain?.variants.find((v) => v.id === variantId);
-      if (!variant) return;
-
-      const icons = variant.icons.filter((ic) => ic.imageUrl);
+    async (targets: { chainId: string; variantId: string; iconIndex: number; icon: GeneratedIcon; chainName: string; variantIndex: number }[]) => {
       let sent = 0;
-      for (let i = 0; i < icons.length; i++) {
-        const icon = icons[i];
+      for (const t of targets) {
         try {
-          let imageBase64 = icon.imageUrl;
+          let imageBase64 = t.icon.imageUrl;
           if (!imageBase64.startsWith("data:")) {
             const res = await fetch(imageBase64);
             const blob = await res.blob();
@@ -481,11 +475,11 @@ export default function MergeStudioSketchPage() {
 
           const fd = new FormData();
           fd.set("image_base64", imageBase64);
-          fd.set("chain_id", chainId);
-          fd.set("variant_id", variantId);
-          fd.set("icon_index", String(i));
-          fd.set("icon_level", String(i + 1));
-          fd.set("chain_name", chainName);
+          fd.set("chain_id", t.chainId);
+          fd.set("variant_id", t.variantId);
+          fd.set("icon_index", String(t.iconIndex));
+          fd.set("icon_level", String(t.iconIndex + 1));
+          fd.set("chain_name", `第${t.variantIndex}版`);
 
           await fetch("http://localhost:8000/api/receive-from-studio", {
             method: "POST",
@@ -493,20 +487,20 @@ export default function MergeStudioSketchPage() {
           });
           sent++;
         } catch {
-          console.warn(`导入PS失败: ${chainName} 第${i + 1}级`);
+          console.warn(`导入PS失败: ${t.chainName} 第${t.variantIndex}版 第${t.iconIndex + 1}级`);
         }
       }
 
       if (sent > 0) {
         pushActivityLog({
           stage: "system",
-          title: `导入PS: ${chainName}`,
+          title: `导入PS编辑`,
           status: "success",
-          summary: `已将 ${sent} 个图标发送到 Photoshop（localhost:8000）`,
+          summary: `已将 ${sent} 个图标发送到 Photoshop`,
         });
       }
     },
-    [project.chains, pushActivityLog],
+    [pushActivityLog],
   );
 
   // Poll PS backend for returned images
@@ -523,6 +517,7 @@ export default function MergeStudioSketchPage() {
           if (!detailRes.ok) continue;
           const detail = await detailRes.json();
 
+          const returnIdx = Number(detail.icon_index);
           updateChain(detail.chain_id, (c) => ({
             ...c,
             variants: c.variants.map((v) => {
@@ -530,7 +525,7 @@ export default function MergeStudioSketchPage() {
               return {
                 ...v,
                 icons: v.icons.map((ic, idx) => {
-                  if (idx !== detail.icon_index) return ic;
+                  if (idx !== returnIdx) return ic;
                   return { ...ic, imageUrl: detail.image_base64 };
                 }),
               };
@@ -1594,17 +1589,6 @@ export default function MergeStudioSketchPage() {
                         <div className="flex items-center gap-6">
                           <button
                             type="button"
-                            onClick={() => handleExportToPS(chain.id, variant.id, chain.name)}
-                            className="flex items-center gap-1 text-[11px] font-medium text-emerald-500 transition-colors hover:text-emerald-700"
-                          >
-                            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.5">
-                              <rect x="2" y="2" width="12" height="12" rx="2" />
-                              <path d="M5 6h2v4H5zM9 5h2v5H9z" fill="currentColor" stroke="none" />
-                            </svg>
-                            导入PS
-                          </button>
-                          <button
-                            type="button"
                             onClick={() => handleMoveToPool(chain.id, variant.id)}
                             className="flex items-center gap-1 text-[11px] font-medium text-blue-500 transition-colors hover:text-blue-700"
                           >
@@ -2016,6 +2000,37 @@ export default function MergeStudioSketchPage() {
                   <circle cx="12" cy="12" r="1.5" />
                 </svg>
                 延展风格{selectedIcons.size > 0 ? `（${selectedIcons.size}个）` : ""}
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (ctxMenu?.kind !== "icon") { setCtxMenu(null); return; }
+                  const targets: { chainId: string; variantId: string; iconIndex: number; icon: GeneratedIcon; chainName: string; variantIndex: number }[] = [];
+                  if (selectedIcons.size > 0) {
+                    for (const chain of project.chains) {
+                      for (const v of chain.variants) {
+                        v.icons.forEach((ic, idx) => {
+                          if (selectedIcons.has(ic.id) && ic.imageUrl) {
+                            targets.push({ chainId: chain.id, variantId: v.id, iconIndex: idx, icon: ic, chainName: chain.name, variantIndex: v.variantIndex });
+                          }
+                        });
+                      }
+                    }
+                  } else {
+                    targets.push({ chainId: ctxMenu.chainId, variantId: ctxMenu.variantId, iconIndex: ctxMenu.iconIndex, icon: ctxMenu.icon, chainName: ctxMenu.chainName, variantIndex: project.chains.find((c) => c.id === ctxMenu.chainId)?.variants.find((v) => v.id === ctxMenu.variantId)?.variantIndex ?? 0 });
+                  }
+                  setCtxMenu(null);
+                  handleExportToPS(targets);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
+              >
+                <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <rect x="2" y="2" width="12" height="12" rx="2" />
+                  <path d="M5.5 6h2v4h-2zM8.5 5h2v5h-2z" fill="currentColor" stroke="none" />
+                </svg>
+                导入PS编辑{selectedIcons.size > 0 ? `（${selectedIcons.size}个）` : ""}
               </button>
               {styleExpandProgress.size > 0 && (() => {
                 const count = selectedIcons.size > 0 ? selectedIcons.size : 1;
