@@ -139,11 +139,8 @@ export default function MergeStudioThemePage() {
               (e.currentTarget as HTMLElement).style.background = "var(--accent)";
             }}
           >
-            应用到项目结构
+            确认配置
           </button>
-          <p className="text-sm" style={{ color: "var(--mute)" }}>
-            修改链条数量后，点击按钮同步生成器链 / 主链 / 副链结构。
-          </p>
         </div>
       </section>
     </section>
