@@ -9,24 +9,29 @@ function fmt(ts: number) {
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function getProjectSerial(createdAt: number) {
-  return String(Math.abs(createdAt) % 1000).padStart(3, "0");
+function getProjectSerial(_createdAt: number) {
+  return "000";
 }
+
+const DEFAULT_THEME_PLACEHOLDER = "未命名 Merge 项目";
 
 function parseThemeFromProjectName(value: string) {
   const trimmed = value.trim();
   const dotIndex = trimmed.indexOf(".");
+  let theme: string;
   if (dotIndex >= 0) {
-    const themePart = trimmed.slice(dotIndex + 1).trim();
-    return themePart || "";
+    theme = trimmed.slice(dotIndex + 1).trim();
+  } else {
+    theme = trimmed.replace(/^\d+$/, "").trim();
   }
-  return trimmed.replace(/^\d+$/, "").trim();
+  if (theme === DEFAULT_THEME_PLACEHOLDER) return "";
+  return theme;
 }
 
-function parseCodeFromProjectName(createdAt: number, value: string) {
+function parseCodeFromProjectName(_createdAt: number, value: string) {
   const trimmed = value.trim();
   const match = trimmed.match(/^(\d+)\./);
-  return match?.[1] || getProjectSerial(createdAt);
+  return match?.[1] || "";
 }
 
 function buildProjectName(code: string, theme: string) {
@@ -38,7 +43,7 @@ function buildProjectName(code: string, theme: string) {
 }
 
 export function ProjectManagementPanel() {
-  const { project, setProject, resetProject, saveNamedProject, savedProjects, loadNamedProject, deleteNamedProject } =
+  const { project, setProject, resetProject, savedProjects, loadNamedProject, deleteNamedProject } =
     useMergeStudio();
   const [projectCode, setProjectCode] = useState(parseCodeFromProjectName(project.createdAt, project.settings.name));
   const [projectTheme, setProjectTheme] = useState(parseThemeFromProjectName(project.settings.name || project.settings.overallTheme));
@@ -56,7 +61,8 @@ export function ProjectManagementPanel() {
   useEffect(() => {
     setProjectCode(parseCodeFromProjectName(project.createdAt, project.settings.name));
     setProjectTheme(parseThemeFromProjectName(project.settings.name || project.settings.overallTheme));
-  }, [project.createdAt, project.settings.name, project.settings.overallTheme]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.createdAt]);
 
   return (
     <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -69,7 +75,7 @@ export function ProjectManagementPanel() {
       </div>
 
       <div className="mt-5 max-w-5xl space-y-3">
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_480px]">
           <div className="grid grid-cols-[140px_minmax(0,1fr)] gap-3">
             <input
               value={projectCode}
@@ -85,7 +91,7 @@ export function ProjectManagementPanel() {
                   },
                 }));
               }}
-              placeholder={getProjectSerial(project.createdAt)}
+              placeholder="000"
               className={`w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm ${
                 isDefaultCode && isDefaultTheme ? "text-slate-400" : "text-slate-900"
               }`}
@@ -104,23 +110,42 @@ export function ProjectManagementPanel() {
                   },
                 }));
               }}
-              placeholder={parseThemeFromProjectName(project.settings.name || project.settings.overallTheme)}
+              placeholder={DEFAULT_THEME_PLACEHOLDER}
               className={`w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm ${
                 isDefaultTheme ? "text-slate-400" : "text-slate-900"
               }`}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <button
               type="button"
-              onClick={() => saveNamedProject(project.settings.name || buildProjectName(projectCode, projectTheme))}
+              onClick={() => {
+                const json = JSON.stringify(project, null, 2);
+                const blob = new Blob([json], { type: "application/json" });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = `${project.settings.name || "merge-project"}.json`;
+                a.click();
+                URL.revokeObjectURL(a.href);
+              }}
               className="rounded-2xl bg-blue-600 px-4 py-3 text-sm font-medium text-white"
             >
               保存项目
             </button>
             <button
               type="button"
-              onClick={resetProject}
+              onClick={() => importRef.current?.click()}
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700"
+            >
+              导入项目
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm("新建项目会清空当前编辑内容（不会影响已导出的文件），确定继续？")) {
+                  resetProject();
+                }
+              }}
               className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700"
             >
               新建项目
@@ -128,7 +153,8 @@ export function ProjectManagementPanel() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+        {/* 选择过往项目 / 加载 / 删除：暂时隐藏，保留逻辑以便后续恢复 */}
+        <div className="hidden grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
           <select
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
@@ -161,52 +187,28 @@ export function ProjectManagementPanel() {
           </div>
         </div>
 
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              const json = JSON.stringify(project, null, 2);
-              const blob = new Blob([json], { type: "application/json" });
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(blob);
-              a.download = `${project.settings.name || "merge-project"}.json`;
-              a.click();
-              URL.revokeObjectURL(a.href);
-            }}
-            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700"
-          >
-            导出项目文件
-          </button>
-          <button
-            type="button"
-            onClick={() => importRef.current?.click()}
-            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700"
-          >
-            导入项目文件
-          </button>
-          <input
-            ref={importRef}
-            type="file"
-            accept=".json"
-            className="hidden"
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              try {
-                const text = await file.text();
-                const data = JSON.parse(text);
-                if (!data.projectId || !data.settings) {
-                  alert("文件格式不正确");
-                  return;
-                }
-                setProject(() => data);
-              } catch {
-                alert("导入失败，请检查文件格式");
+        <input
+          ref={importRef}
+          type="file"
+          accept=".json"
+          className="hidden"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+              const text = await file.text();
+              const data = JSON.parse(text);
+              if (!data.projectId || !data.settings) {
+                alert("文件格式不正确");
+                return;
               }
-              e.target.value = "";
-            }}
-          />
-        </div>
+              setProject(() => data);
+            } catch {
+              alert("导入失败，请检查文件格式");
+            }
+            e.target.value = "";
+          }}
+        />
       </div>
     </section>
   );
