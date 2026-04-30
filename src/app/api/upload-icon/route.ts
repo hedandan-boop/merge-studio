@@ -13,10 +13,10 @@ const IMAGE_SERVICE = process.env.LOCAL_IMAGE_BASE_URL || "http://davinci.lexins
 const GENERATED_DIR = path.join(process.cwd(), "generated");
 
 function getDavinciApiKey(apiKey?: string) {
-  const clientKey = apiKey?.trim();
-  if (clientKey && !clientKey.includes("...")) return clientKey;
   const envKey = process.env.DAVINCI_API_KEY?.trim();
   if (envKey && !envKey.includes("...")) return envKey;
+  const clientKey = apiKey?.trim();
+  if (clientKey && !clientKey.includes("...")) return clientKey;
   return null;
 }
 

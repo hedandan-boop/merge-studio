@@ -105,18 +105,46 @@ export function loadDraftProject(): MergeProjectData {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let lsTimer: ReturnType<typeof setTimeout> | null = null;
+let idbTimer: ReturnType<typeof setTimeout> | null = null;
+
+function hasRealContent(data: MergeProjectData): boolean {
+  const hasChainContent = data.chains.some((c) =>
+    c.variants.length > 0 ||
+    c.items.some((it) => it.detailedPrompt.length > 0) ||
+    c.referenceImages.length > 0
+  );
+  const hasRefineContent = (data.refineSlots ?? []).some((s: Record<string, unknown>) =>
+    (Array.isArray(s.variants) && s.variants.length > 0) ||
+    (Array.isArray(s.icons) && s.icons.length > 0)
+  );
+  return hasChainContent || hasRefineContent;
+}
 
 export function saveDraftProject(data: MergeProjectData) {
   if (!isBrowser()) return;
-  try {
-    localStorage.setItem(STORAGE_KEYS.draft, JSON.stringify(data));
-  } catch {}
 
-  idbSet("draft", data).catch(() => {});
+  const isEmptyProject = !hasRealContent(data);
+
+  if (lsTimer) clearTimeout(lsTimer);
+  lsTimer = setTimeout(() => {
+    try {
+      if (isEmptyProject) {
+        const existing = localStorage.getItem(STORAGE_KEYS.draft);
+        if (existing && existing.length > 50000) return;
+      }
+      localStorage.setItem(STORAGE_KEYS.draft, JSON.stringify(data));
+    } catch {}
+  }, 600);
+
+  if (idbTimer) clearTimeout(idbTimer);
+  idbTimer = setTimeout(() => {
+    idbSet("draft", data).catch(() => {});
+  }, 300);
 
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const pid = data.projectId;
+    if (isEmptyProject) return;
     fetch("/api/project-store", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

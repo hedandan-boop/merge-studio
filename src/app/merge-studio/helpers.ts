@@ -235,31 +235,18 @@ export function buildPaletteAnalysisPrompt(palette: PaletteBand[]) {
   return palette
     .map((band) => {
       const sortedStops = [...band.stops].sort((a, b) => b.ratio - a.ratio);
-      const names = sortedStops.map((stop, index) => {
+
+      const colorLines = sortedStops.map((stop, index) => {
         const optimized = optimizeColorForMerge(stop.color, roleForIndex(index));
-        return `${index === 0 ? "主体为" : "其次为"}${getApproxColorName(optimized)}`;
+        const name = getApproxColorName(optimized);
+        if (index === 0) return `主色：${name}（占${stop.ratio}%，大面积铺色）`;
+        if (index === 1) return `辅色：${name}（占${stop.ratio}%，必须明显可见，用于次要部件/边框/底座）`;
+        return `点缀色：${name}（占${stop.ratio}%，必须出现！用于按钮/装饰点/小部件，面积虽小但不可省略）`;
       });
 
-      const detail = sortedStops
-        .map((stop, index) => {
-          const optimized = optimizeColorForMerge(stop.color, roleForIndex(index));
-          const rgb = hexToRgb(optimized);
-          return [
-            `${getApproxColorName(optimized)}: 约占 ${stop.ratio}%`,
-            `Hex (十六进制): ${optimized.toUpperCase()}`,
-            `RGB: (${rgb.r}, ${rgb.g}, ${rgb.b})`,
-          ].join("\n");
-        })
-        .join("\n");
-
-      return [
-        `${band.label}图标颜色`,
-        `颜色构成: 由${sortedStops.length}种颜色组成，${names.join("，")}。`,
-        "颜色占比与信息:",
-        detail,
-      ].join("\n");
+      return `【${band.label}配色】${colorLines.join("，")}`;
     })
-    .join("\n\n");
+    .join("\n");
 }
 
 export function buildCurrentPalettePrompt(palette: PaletteBand[]) {

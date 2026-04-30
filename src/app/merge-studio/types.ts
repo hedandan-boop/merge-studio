@@ -114,6 +114,7 @@ export type MergeProjectData = {
   settings: ProjectSettings;
   chains: MergeChain[];
   generationHistory: ProjectHistoryItem[];
+  refineSlots?: RefineSlot[];
   createdAt: number;
   updatedAt: number;
 };
@@ -123,6 +124,42 @@ export type SavedProject = {
   name: string;
   updatedAt: number;
   data: MergeProjectData;
+};
+
+export type RefineVariant = {
+  id: string;
+  imageUrl: string;
+  createdAt: number;
+};
+
+export type RefineIcon = {
+  id: string;
+  sourceIconId: string;
+  chainId: string;
+  level: number;
+  prompt: string;
+  imageUrl: string;
+  originalUrl: string;
+  refinedUrl?: string;
+  refineVariants?: RefineVariant[];
+  flipH?: boolean;
+  note: string;
+  importedAt: number;
+};
+
+export type RefineVariantRow = {
+  id: string;
+  sourceVariantId?: string;
+  variantIndex: number;
+  createdAt: number;
+  icons: RefineIcon[];
+};
+
+export type RefineSlot = {
+  chainId: string;
+  chainKind: ChainKind;
+  chainName: string;
+  variants: RefineVariantRow[];
 };
 
 export type MergePlannerResponse = {

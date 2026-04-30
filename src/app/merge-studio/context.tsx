@@ -4,7 +4,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { DEFAULT_PROJECT } from "./defaults";
 import { createDefaultProject, makeId, normalizePalette, syncChainItems, syncChainsFromSettings, touchProject } from "./helpers";
 import { loadDraftProject, loadDraftProjectAsync, loadDraftFromServer, loadSavedProjects, loadSavedProjectsAsync, saveDraftProject, saveSavedProjects } from "./storage";
-import { ChainVariant, MergeChain, MergePlannerResponse, MergeProjectData, SavedProject } from "./types";
+import { ChainVariant, GeneratedIcon, MergeChain, MergePlannerResponse, MergeProjectData, RefineIcon, RefineSlot, RefineVariant, RefineVariantRow, SavedProject } from "./types";
 
 type RuntimeActivityStatus = "info" | "running" | "success" | "error";
 
@@ -58,6 +58,8 @@ type MergeStudioContextValue = {
   setSelectedIcons: React.Dispatch<React.SetStateAction<Set<string>>>;
   styleExpandProgress: Map<string, number>;
   setStyleExpandProgress: React.Dispatch<React.SetStateAction<Map<string, number>>>;
+  importToRefine: (chainId: string, variantId: string, variantIndex: number, icons: GeneratedIcon[]) => void;
+  updateRefineSlot: (chainId: string, updater: (slot: RefineSlot) => RefineSlot) => void;
 };
 
 const MergeStudioContext = createContext<MergeStudioContextValue | null>(null);
@@ -76,9 +78,29 @@ function autoPoolOverflow(variants: ChainVariant[]): ChainVariant[] {
   return variants.map((v) => (toPool.has(v.id) ? { ...v, inPool: true } : v));
 }
 
+function migrateRefineSlots(slots: unknown): RefineSlot[] {
+  if (!Array.isArray(slots)) return [];
+  return slots.map((s: Record<string, unknown>) => {
+    if (Array.isArray(s.variants)) return s as unknown as RefineSlot;
+    if (Array.isArray(s.icons) && (s.icons as unknown[]).length > 0) {
+      const icons = s.icons as RefineIcon[];
+      const row: RefineVariantRow = {
+        id: makeId("migrated_row"),
+        sourceVariantId: undefined,
+        variantIndex: 1,
+        createdAt: Date.now(),
+        icons: icons.map((ic) => ({ ...ic, originalUrl: (ic as Record<string, unknown>).originalUrl as string || ic.imageUrl })),
+      };
+      return { chainId: s.chainId, chainKind: s.chainKind, chainName: s.chainName, variants: [row] } as RefineSlot;
+    }
+    return { ...s, variants: [] } as unknown as RefineSlot;
+  });
+}
+
 function normalizeProjectPalettes(project: MergeProjectData): MergeProjectData {
   return {
     ...project,
+    refineSlots: migrateRefineSlots(project.refineSlots),
     chains: project.chains.map((chain) => ({
       ...chain,
       styleReferenceImages: chain.styleReferenceImages ?? [],
@@ -106,13 +128,19 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
   const [styleExpandProgress, setStyleExpandProgress] = useState<Map<string, number>>(new Map());
   const undoStackRef = useRef<MergeProjectData[]>([]);
   const skipUndoRef = useRef(false);
+  const lastUndoTime = useRef(0);
+  const UNDO_BATCH_MS = 500;
 
   const setProjectState = useCallback((updater: MergeProjectData | ((prev: MergeProjectData) => MergeProjectData)) => {
     setProjectRaw((prev) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
       if (!skipUndoRef.current && prev.projectId) {
-        undoStackRef.current = [prev, ...undoStackRef.current].slice(0, UNDO_LIMIT);
-        redoStackRef.current = [];
+        const now = Date.now();
+        if (now - lastUndoTime.current > UNDO_BATCH_MS) {
+          undoStackRef.current = [prev, ...undoStackRef.current].slice(0, UNDO_LIMIT);
+          redoStackRef.current = [];
+          lastUndoTime.current = now;
+        }
       }
       skipUndoRef.current = false;
       return next;
@@ -158,13 +186,13 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [globalUndo, globalRedo]);
 
-  const setGenProgress = (chainId: string, updater: GenProgressState | ((prev: GenProgressState) => GenProgressState)) => {
+  const setGenProgress = useCallback((chainId: string, updater: GenProgressState | ((prev: GenProgressState) => GenProgressState)) => {
     setGenStates((prev) => {
       const cur = prev[chainId] ?? { loading: false, progress: 0, label: "", error: "" };
       const next = typeof updater === "function" ? updater(cur) : updater;
       return { ...prev, [chainId]: next };
     });
-  };
+  }, []);
 
   useEffect(() => {
     skipUndoRef.current = true;
@@ -182,7 +210,7 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
       return data;
     }).then((localBest) => {
       loadDraftFromServer(localBest.projectId).then((serverData) => {
-        if (serverData && serverData.projectId === localBest.projectId && serverData.updatedAt > localBest.updatedAt) {
+        if (serverData && serverData.projectId === localBest.projectId) {
           skipUndoRef.current = true;
           setProjectState(normalizeProjectPalettes(serverData));
         }
@@ -204,33 +232,33 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
     saveSavedProjects(savedProjects);
   }, [savedProjects, ready]);
 
-  const setProject = (updater: (prev: MergeProjectData) => MergeProjectData) => {
+  const setProject = useCallback((updater: (prev: MergeProjectData) => MergeProjectData) => {
     setProjectState((prev) => touchProject(updater(prev)));
-  };
+  }, [setProjectState]);
 
-  const resetProject = () => {
+  const resetProject = useCallback(() => {
     setProjectState(createDefaultProject());
-  };
+  }, [setProjectState]);
 
-  const syncProjectChains = () => {
+  const syncProjectChains = useCallback(() => {
     setProjectState((prev) =>
       touchProject({
         ...prev,
         chains: syncChainsFromSettings(prev.settings, prev.chains),
       }),
     );
-  };
+  }, [setProjectState]);
 
-  const updateChain = (chainId: string, updater: (chain: MergeChain) => MergeChain) => {
+  const updateChain = useCallback((chainId: string, updater: (chain: MergeChain) => MergeChain) => {
     setProjectState((prev) =>
       touchProject({
         ...prev,
         chains: prev.chains.map((chain) => (chain.id === chainId ? updater(chain) : chain)),
       }),
     );
-  };
+  }, [setProjectState]);
 
-  const applyPlannerResult = (chainId: string, payload: MergePlannerResponse) => {
+  const applyPlannerResult = useCallback((chainId: string, payload: MergePlannerResponse) => {
     setProjectState((prev) =>
       touchProject({
         ...prev,
@@ -254,9 +282,9 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
         }),
       }),
     );
-  };
+  }, [setProjectState]);
 
-  const applyChainVariant = (chainId: string, variant: ChainVariant) => {
+  const applyChainVariant = useCallback((chainId: string, variant: ChainVariant) => {
     setProjectState((prev) => {
       const nextChains = prev.chains.map((chain) => {
         if (chain.id !== chainId) return chain;
@@ -293,7 +321,7 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
         generationHistory: nextHistory,
       });
     });
-  };
+  }, [setProjectState]);
 
   const saveNamedProject = (name: string) => {
     const normalized = name.trim();
@@ -331,7 +359,7 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
     setSavedProjects((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const pushActivityLog = (entry: Omit<RuntimeActivityLog, "id" | "createdAt" | "updatedAt">) => {
+  const pushActivityLog = useCallback((entry: Omit<RuntimeActivityLog, "id" | "createdAt" | "updatedAt">) => {
     const now = Date.now();
     const nextEntry: RuntimeActivityLog = {
       id: makeId("runtime_log"),
@@ -341,9 +369,9 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
     };
     setActivityLogs((prev) => [nextEntry, ...prev].slice(0, 80));
     return nextEntry.id;
-  };
+  }, []);
 
-  const updateActivityLog = (id: string, updater: (prev: RuntimeActivityLog) => RuntimeActivityLog) => {
+  const updateActivityLog = useCallback((id: string, updater: (prev: RuntimeActivityLog) => RuntimeActivityLog) => {
     setActivityLogs((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
@@ -355,11 +383,54 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
         };
       }),
     );
-  };
+  }, []);
 
-  const clearActivityLogs = () => {
+  const clearActivityLogs = useCallback(() => {
     setActivityLogs([]);
-  };
+  }, []);
+
+  const importToRefine = useCallback((chainId: string, variantId: string, variantIndex: number, icons: GeneratedIcon[]) => {
+    setProjectState((prev) => {
+      const chain = prev.chains.find((c) => c.id === chainId);
+      if (!chain) return prev;
+      const slots = [...(prev.refineSlots ?? [])];
+      let slot = slots.find((s) => s.chainId === chainId);
+      if (!slot) {
+        slot = { chainId, chainKind: chain.kind, chainName: chain.name, variants: [] };
+        slots.push(slot);
+      }
+      const existingRow = slot.variants.find((v) => v.sourceVariantId === variantId);
+      if (existingRow) return prev;
+      const now = Date.now();
+      const row: RefineVariantRow = {
+        id: makeId("refine_var_row"),
+        sourceVariantId: variantId,
+        variantIndex,
+        createdAt: now,
+        icons: icons.map((ic) => ({
+          id: makeId("refine_icon"),
+          sourceIconId: ic.id,
+          chainId,
+          level: ic.level,
+          prompt: ic.prompt,
+          imageUrl: ic.imageUrl,
+          originalUrl: ic.imageUrl,
+          flipH: ic.flipH,
+          note: "",
+          importedAt: now,
+        })),
+      };
+      slot.variants = [...slot.variants, row].sort((a, b) => b.variantIndex - a.variantIndex);
+      return touchProject({ ...prev, refineSlots: slots.map((s) => s.chainId === chainId ? slot! : s) });
+    });
+  }, [setProjectState]);
+
+  const updateRefineSlot = useCallback((chainId: string, updater: (slot: RefineSlot) => RefineSlot) => {
+    setProjectState((prev) => {
+      const slots = (prev.refineSlots ?? []).map((s) => s.chainId === chainId ? updater(s) : s);
+      return touchProject({ ...prev, refineSlots: slots });
+    });
+  }, [setProjectState]);
 
   const value = useMemo<MergeStudioContextValue>(
     () => ({
@@ -387,6 +458,8 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
       setSelectedIcons,
       styleExpandProgress,
       setStyleExpandProgress,
+      importToRefine,
+      updateRefineSlot,
     }),
     [project, savedProjects, activityLogs, ready, genStates, globalUndo, selectedIcons, styleExpandProgress],
   );

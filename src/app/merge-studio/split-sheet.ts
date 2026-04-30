@@ -27,7 +27,7 @@ type Bounds = { left: number; top: number; right: number; bottom: number };
 
 function cropToBounds(source: HTMLCanvasElement, bounds: Bounds) {
   const { width, height } = source;
-  const pad = 6;
+  const pad = Math.max(8, Math.round(Math.min(width, height) * 0.015));
   const cropX = Math.max(0, bounds.left - pad);
   const cropY = Math.max(0, bounds.top - pad);
   const cropW = Math.min(width - cropX, bounds.right - bounds.left + pad * 2 + 1);
@@ -154,7 +154,131 @@ function getGrid(iconCount: number) {
   if (iconCount <= 3) return { cols: iconCount, rows: 1 };
   if (iconCount <= 6) return { cols: 3, rows: 2 };
   if (iconCount <= 9) return { cols: 3, rows: 3 };
+  if (iconCount <= 12) return { cols: 4, rows: 3 };
   return { cols: 5, rows: 3 };
+}
+
+function assignToGridCell(
+  objects: Array<Bounds & { area: number; cx: number; cy: number }>,
+  imageWidth: number,
+  imageHeight: number,
+  expectedCount: number,
+) {
+  const { cols, rows } = getGrid(expectedCount);
+  const cellW = imageWidth / cols;
+  const cellH = imageHeight / rows;
+
+  const assigned = objects.map((obj) => {
+    const gridCol = Math.min(cols - 1, Math.floor(obj.cx / cellW));
+    const gridRow = Math.min(rows - 1, Math.floor(obj.cy / cellH));
+    const cellIndex = gridRow * cols + gridCol;
+    return { ...obj, cellIndex };
+  });
+
+  assigned.sort((a, b) => a.cellIndex - b.cellIndex);
+  return assigned;
+}
+
+function gridFallback(canvas: HTMLCanvasElement, iconCount: number): string[] {
+  const { cols, rows } = getGrid(iconCount);
+  const cellW = Math.floor(canvas.width / cols);
+  const cellH = Math.floor(canvas.height / rows);
+  const pad = Math.round(Math.min(cellW, cellH) * 0.05);
+  const icons: string[] = [];
+
+  for (let row = 0; row < rows && icons.length < iconCount; row += 1) {
+    for (let col = 0; col < cols && icons.length < iconCount; col += 1) {
+      const x = col * cellW + pad;
+      const y = row * cellH + pad;
+      const w = cellW - pad * 2;
+      const h = cellH - pad * 2;
+      const cell = document.createElement("canvas");
+      cell.width = w;
+      cell.height = h;
+      cell.getContext("2d")?.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+      icons.push(cell.toDataURL("image/png"));
+    }
+  }
+
+  return icons.slice(0, iconCount);
+}
+
+function expandBoundsWithGrid(
+  obj: Bounds,
+  imageWidth: number,
+  imageHeight: number,
+  cellIndex: number,
+  cols: number,
+  rows: number,
+): Bounds {
+  const cellW = imageWidth / cols;
+  const cellH = imageHeight / rows;
+  const gridCol = cellIndex % cols;
+  const gridRow = Math.floor(cellIndex / cols);
+  const gridLeft = Math.round(gridCol * cellW);
+  const gridTop = Math.round(gridRow * cellH);
+  const gridRight = Math.round((gridCol + 1) * cellW) - 1;
+  const gridBottom = Math.round((gridRow + 1) * cellH) - 1;
+  return {
+    left: Math.min(obj.left, gridLeft + Math.round(cellW * 0.05)),
+    top: Math.min(obj.top, gridTop + Math.round(cellH * 0.05)),
+    right: Math.max(obj.right, gridRight - Math.round(cellW * 0.05)),
+    bottom: Math.max(obj.bottom, gridBottom - Math.round(cellH * 0.05)),
+  };
+}
+
+function inferGrid(
+  canvas: HTMLCanvasElement,
+  iconCount: number,
+  alphaOnly: boolean,
+): { cols: number; rows: number } {
+  const candidates = iconCount <= 4
+    ? [{ cols: iconCount, rows: 1 }, { cols: Math.ceil(iconCount / 2), rows: 2 }]
+    : iconCount <= 6
+      ? [{ cols: 3, rows: 2 }, { cols: 2, rows: 3 }]
+      : iconCount <= 8
+        ? [{ cols: 4, rows: 2 }, { cols: 3, rows: 3 }, { cols: 2, rows: 4 }]
+        : iconCount <= 9
+          ? [{ cols: 3, rows: 3 }]
+          : iconCount <= 12
+            ? [{ cols: 4, rows: 3 }, { cols: 3, rows: 4 }]
+            : [{ cols: 5, rows: 3 }, { cols: 4, rows: 4 }];
+
+  if (candidates.length <= 1) return candidates[0] || getGrid(iconCount);
+
+  const data = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+  if (!data) return getGrid(iconCount);
+
+  let bestGrid = candidates[0];
+  let bestScore = -1;
+
+  for (const grid of candidates) {
+    const cellW = canvas.width / grid.cols;
+    const cellH = canvas.height / grid.rows;
+    let filledCells = 0;
+
+    for (let r = 0; r < grid.rows; r++) {
+      for (let c = 0; c < grid.cols; c++) {
+        const cx = Math.round((c + 0.3) * cellW);
+        const cy = Math.round((r + 0.3) * cellH);
+        const ex = Math.round((c + 0.7) * cellW);
+        const ey = Math.round((r + 0.7) * cellH);
+        let contentPx = 0;
+        for (let y = cy; y < ey && y < canvas.height; y += 3) {
+          for (let x = cx; x < ex && x < canvas.width; x += 3) {
+            if (isContentPixel(data, (y * canvas.width + x) * 4, alphaOnly)) contentPx++;
+          }
+        }
+        if (contentPx > 20) filledCells++;
+      }
+    }
+
+    const expected = Math.min(iconCount, grid.cols * grid.rows);
+    const score = filledCells >= expected ? expected * 100 - Math.abs(filledCells - expected) : filledCells;
+    if (score > bestScore) { bestScore = score; bestGrid = grid; }
+  }
+
+  return bestGrid;
 }
 
 export async function splitSheetToIcons(sheetUrl: string, iconCount = 9) {
@@ -163,37 +287,29 @@ export async function splitSheetToIcons(sheetUrl: string, iconCount = 9) {
   baseCanvas.width = image.width;
   baseCanvas.height = image.height;
   const baseCtx = baseCanvas.getContext("2d");
-  if (!baseCtx) return [];
+  if (!baseCtx) return gridFallback(baseCanvas, iconCount);
   baseCtx.drawImage(image, 0, 0, image.width, image.height);
 
   const baseData = baseCtx.getImageData(0, 0, image.width, image.height).data;
   const alphaOnly = hasTransparentBackground(baseData);
 
-  const rawComponents = findAllComponents(baseData, image.width, image.height, alphaOnly);
-  const totalPixels = image.width * image.height;
-  const minArea = Math.max(50, Math.round(totalPixels * 0.001));
-  const significant = rawComponents.filter((c) => c.area >= minArea);
-
-  if (significant.length === 0) return [];
-
-  const gapThreshold = Math.round(Math.min(image.width, image.height) * 0.02);
-  let objects = mergeNearbyComponents(significant, gapThreshold);
-
-  if (objects.length > iconCount * 2) {
-    const sorted = [...objects].sort((a, b) => b.area - a.area);
-    objects = sorted.slice(0, Math.max(iconCount, Math.round(objects.length * 0.4)));
-  }
-
-  if (objects.length > iconCount) {
-    objects.sort((a, b) => b.area - a.area);
-    objects = objects.slice(0, iconCount);
-  }
-
-  objects = sortObjectsByPosition(objects, image.width, image.height, iconCount);
-
+  const { cols, rows } = inferGrid(baseCanvas, iconCount, alphaOnly);
+  const cellW = baseCanvas.width / cols;
+  const cellH = baseCanvas.height / rows;
   const icons: string[] = [];
-  for (const obj of objects) {
-    icons.push(cropToBounds(baseCanvas, obj));
+
+  for (let r = 0; r < rows && icons.length < iconCount; r++) {
+    for (let c = 0; c < cols && icons.length < iconCount; c++) {
+      const x = Math.round(c * cellW);
+      const y = Math.round(r * cellH);
+      const w = Math.round((c + 1) * cellW) - x;
+      const h = Math.round((r + 1) * cellH) - y;
+      const cell = document.createElement("canvas");
+      cell.width = w;
+      cell.height = h;
+      cell.getContext("2d")?.drawImage(baseCanvas, x, y, w, h, 0, 0, w, h);
+      icons.push(cell.toDataURL("image/png"));
+    }
   }
 
   return icons.slice(0, iconCount);

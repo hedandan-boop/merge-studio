@@ -14,6 +14,35 @@ type DragState = {
   rightRatio: number;
 } | null;
 
+function buildDropperCursor(color?: string | null): string {
+  const tubeFill = color ? color.replace("#", "%23") : "none";
+  const tubeStroke = color ? "white" : "%23555";
+  const svg = [
+    "<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28'>",
+    "<g stroke='white' stroke-width='3.5' fill='none' stroke-linejoin='round' stroke-linecap='round'>",
+    "<path d='M1 27L5 21L10 25Z'/>",
+    "<path d='M5 21L13 13L18 17L10 25Z'/>",
+    "<path d='M13 13Q17 7 22 12Q20 18 18 17'/>",
+    "</g>",
+    "<path d='M1 27L5 21L10 25Z' fill='%23444' stroke='%23333' stroke-width='0.8' stroke-linejoin='round'/>",
+    `<path d='M5 21L13 13L18 17L10 25Z' fill='${tubeFill}' stroke='${tubeStroke}' stroke-width='1' stroke-linejoin='round'/>`,
+    color ? "<path d='M5 21L13 13L18 17L10 25Z' fill='none' stroke='%23333' stroke-width='0.6' stroke-linejoin='round'/>" : "",
+    "<path d='M13 13Q17 7 22 12Q20 18 18 17' fill='%23555' stroke='%23333' stroke-width='1' stroke-linejoin='round'/>",
+    "<line x1='13' y1='13' x2='18' y2='17' stroke='%23444' stroke-width='0.8'/>",
+    "<path d='M7 22L14 15' stroke='white' stroke-width='1.5' stroke-linecap='round' opacity='0.5'/>",
+    "</svg>",
+  ].join("");
+  return `url("data:image/svg+xml,${svg}") 1 27, crosshair`;
+}
+
+const EMPTY_DROPPER = buildDropperCursor();
+const filledCache = new Map<string, string>();
+function getFilledDropper(color: string): string {
+  let v = filledCache.get(color);
+  if (!v) { v = buildDropperCursor(color); filledCache.set(color, v); }
+  return v;
+}
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -77,6 +106,23 @@ export function PaletteEditor({
   const [colorDrag, setColorDrag] = useState<{ bandId: string; fromIndex: number } | null>(null);
   const [colorDragOver, setColorDragOver] = useState<{ bandId: string; index: number } | null>(null);
 
+  const [pickedColor, setPickedColor] = useState<string | null>(null);
+  const [altHover, setAltHover] = useState(false);
+  const [colorFlash, setColorFlash] = useState<Record<string, string>>({});
+  const altHoverRef = useRef(false);
+  const eyedropperBusy = useRef(false);
+  const hoveredStopRef = useRef<{ bandId: string; stopId: string } | null>(null);
+  const pickedColorRef = useRef<string | null>(null);
+  const bandsRef = useRef(bands);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => { setColorFlash({}); }, [bands]);
+
+  const dropperCursor = useMemo(
+    () => (pickedColor ? getFilledDropper(pickedColor) : null),
+    [pickedColor],
+  );
+
   const currentSelection = useMemo(() => {
     if (!selectedStop) return null;
     const band = bands.find((item) => item.id === selectedStop.bandId);
@@ -93,6 +139,32 @@ export function PaletteEditor({
     setHexDraft(currentSelection.stop.color.toUpperCase());
   }, [currentSelection]);
 
+  bandsRef.current = bands;
+  onChangeRef.current = onChange;
+  pickedColorRef.current = pickedColor;
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "v") {
+        const picked = pickedColorRef.current;
+        const target = hoveredStopRef.current;
+        if (picked && target) {
+          e.preventDefault();
+          const next = bandsRef.current.map((item) =>
+            item.id === target.bandId
+              ? { ...item, stops: item.stops.map((s) => s.id === target.stopId ? { ...s, color: picked } : s) }
+              : item,
+          );
+          setColorFlash((prev) => ({ ...prev, [target.stopId]: picked }));
+          onChangeRef.current(next);
+          setPickedColor(null);
+        }
+      }
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, []);
+
   useEffect(() => {
     const handleMove = (event: PointerEvent) => {
       const current = dragState.current;
@@ -102,8 +174,8 @@ export function PaletteEditor({
       const leftRatio = clamp(current.leftRatio + deltaPercent, 5, current.leftRatio + current.rightRatio - 5);
       const rightRatio = current.leftRatio + current.rightRatio - leftRatio;
 
-      onChange(
-        bands.map((band) => {
+      onChangeRef.current(
+        bandsRef.current.map((band) => {
           if (band.id !== current.bandId) return band;
           const nextStops = [...band.stops];
           nextStops[current.dividerIndex] = {
@@ -132,10 +204,15 @@ export function PaletteEditor({
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
     };
-  }, [bands, onChange]);
+  }, []);
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+    <div
+      className="relative grid grid-cols-1 gap-4 xl:grid-cols-3"
+      onMouseMove={(e) => { if (e.altKey !== altHoverRef.current) { altHoverRef.current = e.altKey; setAltHover(e.altKey); } }}
+      onMouseLeave={() => { altHoverRef.current = false; setAltHover(false); hoveredStopRef.current = null; }}
+      style={altHover ? { cursor: EMPTY_DROPPER } : dropperCursor ? { cursor: dropperCursor } : undefined}
+    >
       {bands.map((band) => (
         <div key={band.id} className="rounded-2xl border border-white bg-white p-4">
           <div className="flex items-center justify-between gap-3">
@@ -172,9 +249,9 @@ export function PaletteEditor({
             {band.stops.map((stop, index) => (
               <div
                 key={stop.id}
-                draggable={!activeDivider}
+                draggable={!activeDivider && !pickedColor}
                 onDragStart={(e) => {
-                  if (activeDivider) { e.preventDefault(); return; }
+                  if (activeDivider || e.altKey || pickedColor) { e.preventDefault(); return; }
                   setColorDrag({ bandId: band.id, fromIndex: index });
                   e.dataTransfer.effectAllowed = "move";
                 }}
@@ -205,14 +282,55 @@ export function PaletteEditor({
                 } ${
                   colorDragOver?.bandId === band.id && colorDragOver?.index === index ? "ring-2 ring-blue-400 ring-inset" : ""
                 }`}
-                style={{ width: `${stop.ratio}%`, backgroundColor: stop.color }}
-                onClick={() =>
+                style={{ width: `${stop.ratio}%`, backgroundColor: colorFlash[stop.id] || stop.color, cursor: altHover ? EMPTY_DROPPER : dropperCursor || undefined }}
+                onMouseEnter={() => { hoveredStopRef.current = { bandId: band.id, stopId: stop.id }; }}
+                onMouseLeave={() => { if (hoveredStopRef.current?.stopId === stop.id) hoveredStopRef.current = null; }}
+                onClick={async (e) => {
+                  if (e.altKey) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (eyedropperBusy.current) return;
+                    if ("EyeDropper" in window) {
+                      eyedropperBusy.current = true;
+                      try {
+                        const dropper = new (window as any).EyeDropper();
+                        const result = await dropper.open();
+                        const color = (result.sRGBHex as string).toUpperCase();
+                        setColorFlash((prev) => ({ ...prev, [stop.id]: color }));
+                        onChange(
+                          bands.map((item) =>
+                            item.id === band.id
+                              ? { ...item, stops: item.stops.map((s) => s.id === stop.id ? { ...s, color } : s) }
+                              : item,
+                          ),
+                        );
+                        setPickedColor(color);
+                      } catch { /* user cancelled eyedropper */ }
+                      eyedropperBusy.current = false;
+                    } else {
+                      setPickedColor(stop.color);
+                    }
+                    return;
+                  }
+                  if (pickedColor) {
+                    e.stopPropagation();
+                    setColorFlash((prev) => ({ ...prev, [stop.id]: pickedColor }));
+                    onChange(
+                      bands.map((item) =>
+                        item.id === band.id
+                          ? { ...item, stops: item.stops.map((s) => s.id === stop.id ? { ...s, color: pickedColor } : s) }
+                          : item,
+                      ),
+                    );
+                    setPickedColor(null);
+                    return;
+                  }
                   setSelectedStop((prev) =>
                     prev?.bandId === band.id && prev?.stopId === stop.id
                       ? null
                       : { bandId: band.id, stopId: stop.id },
-                  )
-                }
+                  );
+                }}
               >
                 <span className="pointer-events-none rounded-full bg-white/80 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm">
                   {stop.ratio}%
@@ -244,6 +362,7 @@ export function PaletteEditor({
                     aria-label="拖动调整比例"
                     onPointerDown={(event) => {
                       event.stopPropagation();
+                      if (altHover) return;
                       const bar = barRefs.current[band.id];
                       if (!bar) return;
                       dragState.current = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PaletteEditor } from "../PaletteEditor";
 import { useMergeStudio } from "../context";
 import { STORAGE_KEYS, buildCurrentPalettePrompt, buildPaletteAnalysisPrompt, getChainKindLabel, getDefaultChainTheme, makeId, syncChainItems } from "../helpers";
@@ -32,8 +32,11 @@ export default function MergeStudioLinkPage() {
     try { return JSON.parse(localStorage.getItem("merge-prompt-expanded") || "{}"); } catch { return {}; }
   });
   const [variantCountDrafts, setVariantCountDrafts] = useState<Record<string, string>>({});
+  const [selectedModel, setSelectedModel] = useState<"nano-pro" | "gpt-image">("nano-pro");
   const [copiedBand, setCopiedBand] = useState<PaletteBand | null>(null);
   const [paletteCtxMenu, setPaletteCtxMenu] = useState<{ x: number; y: number; chainId: string; bandIndex: number; source: "editor" | "history"; historyEntryId?: string } | null>(null);
+  const [promptCtxMenu, setPromptCtxMenu] = useState<{ x: number; y: number; chainId: string; itemIndex: number } | null>(null);
+  const [regenLevelLoading, setRegenLevelLoading] = useState<string | null>(null);
 
   useEffect(() => {
     try { localStorage.setItem("merge-palette-expanded", JSON.stringify(expandedPaletteIds)); } catch {}
@@ -87,6 +90,20 @@ export default function MergeStudioLinkPage() {
 
   const formatPreviousPaletteLines = (palette: unknown) =>
     formatPaletteLines(palette).map((line, index) => `${index === 0 ? "之前的色卡：" : "  "}${line}`);
+
+  useEffect(() => {
+    if (!promptCtxMenu) return;
+    const dismiss = () => setPromptCtxMenu(null);
+    const timer = requestAnimationFrame(() => {
+      window.addEventListener("click", dismiss);
+      window.addEventListener("contextmenu", dismiss);
+    });
+    return () => {
+      cancelAnimationFrame(timer);
+      window.removeEventListener("click", dismiss);
+      window.removeEventListener("contextmenu", dismiss);
+    };
+  }, [promptCtxMenu]);
 
   useEffect(() => {
     if (!paletteCtxMenu) return;
@@ -167,6 +184,103 @@ export default function MergeStudioLinkPage() {
     });
   };
 
+  const regenHistoryRef = useRef<Record<string, string[]>>({});
+
+  const regenSingleLevel = async (chainId: string, itemIndex: number) => {
+    const chain = project.chains.find((c) => c.id === chainId);
+    if (!chain) return;
+    const item = chain.items[itemIndex];
+    if (!item) return;
+
+    const levelNum = itemIndex + 1;
+    const prevPrompt = itemIndex > 0 ? (chain.items[itemIndex - 1].detailedPrompt || chain.items[itemIndex - 1].prompt) : "";
+    const nextPrompt = itemIndex < chain.items.length - 1 ? (chain.items[itemIndex + 1].detailedPrompt || chain.items[itemIndex + 1].prompt) : "";
+    const currentPrompt = item.detailedPrompt || item.prompt;
+    const briefPrompt = item.prompt;
+    const palettePrompt = buildCurrentPalettePrompt(chain.palette);
+
+    const isBriefMode = !item.detailedPrompt || item.detailedPrompt === item.prompt || item.detailedPrompt.length < 30;
+
+    const historyKey = `${chainId}_${itemIndex}`;
+    const history = regenHistoryRef.current[historyKey] || [];
+    history.push(currentPrompt);
+    regenHistoryRef.current[historyKey] = history.slice(-10);
+
+    const historyBlock = history.length > 0
+      ? `\n以下是之前生成过的描述（全部禁止重复，必须换完全不同的物品和思路）：\n${history.map((h, i) => `  已用${i + 1}：${h}`).join("\n")}\n`
+      : "";
+
+    const regenPrompt = isBriefMode
+      ? [
+          `你是Merge游戏图标策划师。请为"${chain.name}"主题第${levelNum}级（共${chain.itemCount}级）重新生成一个简短的物品名称。`,
+          "",
+          prevPrompt ? `上一级：${prevPrompt}` : "这是第1级，最小最简单。",
+          nextPrompt ? `下一级：${nextPrompt}` : "这是最高级。",
+          `当前：${currentPrompt}`,
+          historyBlock,
+          "要求：",
+          "1. 只输出一个简短物品名称（5-15字，如'矮胖圆形迷你烤箱'）",
+          "2. 必须与当前描述和所有历史完全不同（换一种物品）",
+          "3. 与上下级有升级感和关联性",
+          "4. 围绕主题不偏题",
+          "",
+          "只输出物品名称，不要任何解释。",
+        ].filter(Boolean).join("\n")
+      : [
+          `你是Merge游戏图标策划师。请为"${chain.name}"主题第${levelNum}级（共${chain.itemCount}级）重新生成详细描述。`,
+          "",
+          prevPrompt ? `上一级（第${levelNum - 1}级）：${prevPrompt}` : "这是第1级，最小最简单。",
+          nextPrompt ? `下一级（第${levelNum + 1}级）：${nextPrompt}` : "这是最高级。",
+          `当前第${levelNum}级（需替换）：${currentPrompt}`,
+          historyBlock,
+          "要求：",
+          "1. 必须与当前描述和所有历史完全不同（换一种物品/造型/升级方式）",
+          "2. 与上一级有升级感（更大/更复杂）",
+          "3. 与下一级有合理衔接（不能比下一级还复杂）",
+          "4. 围绕主题不偏题",
+          "5. 每级只描述1个主体，附属元素必须附着在主体上",
+          palettePrompt ? `6. 配色：${palettePrompt}` : "",
+          "",
+          "格式：",
+          "a) 主体物品名称",
+          "b) 相比上一级的核心变化",
+          "c) 朝向",
+          "d) 主色和点缀色",
+          "",
+          "只输出这一级的描述，不要JSON不要解释。",
+        ].filter(Boolean).join("\n");
+
+    const loadingKey = `${chainId}_${itemIndex}`;
+    setRegenLevelLoading(loadingKey);
+    try {
+      const res = await fetch("/api/merge-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "single-level-regen",
+          chainName: chain.name,
+          chainKind: chain.kind,
+          overallTheme: project.settings.overallTheme,
+          itemCount: chain.itemCount,
+          rawPromptOverride: regenPrompt,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const newText = data.rawText?.trim() || data.detailedElements?.[0] || "";
+        if (newText) {
+          updateChain(chainId, (prev) => ({
+            ...prev,
+            items: prev.items.map((prevItem, idx) =>
+              idx === itemIndex ? { ...prevItem, detailedPrompt: newText } : prevItem,
+            ),
+          }));
+        }
+      }
+    } catch (_e) { /* ignore */ }
+    setRegenLevelLoading(null);
+  };
+
   const startSketchGeneration = async (chainId: string) => {
     const chain = project.chains.find((c) => c.id === chainId);
     if (!chain) return;
@@ -178,31 +292,28 @@ export default function MergeStudioLinkPage() {
     setGen({ loading: true, progress: 0, label: `开始为 ${chain.name} 生成 ${variantTotal} 版草图…`, error: "" });
 
     try {
-      // Auto-match style references if none uploaded
-      let autoStyleRefs: string[] = (chain.styleReferenceImages ?? []).map((it) => it.dataUrl).slice(0, 3);
-      if (autoStyleRefs.length === 0) {
-        setGen((p) => ({ ...p, progress: 1, label: "自动匹配风格参考图…" }));
-        try {
-          const matchRes = await fetch("/api/match-style", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ theme: chain.name, count: 2 }),
-          });
-          if (matchRes.ok) {
-            const matchData = await matchRes.json();
-            autoStyleRefs = (matchData.matches ?? []).map((m: { dataUrl: string }) => m.dataUrl).slice(0, 2);
-            if (autoStyleRefs.length > 0) {
-              pushActivityLog({
-                stage: "system",
-                title: "自动匹配风格参考图",
-                status: "info",
-                summary: `已从标准库中匹配 ${autoStyleRefs.length} 条相似链作为风格参考。`,
-                lines: (matchData.matches ?? []).map((m: { theme: string; score: number }) => `${m.theme} (相似度:${m.score})`),
-              });
-            }
+      let autoStyleRefs: string[] = [];
+      setGen((p) => ({ ...p, progress: 1, label: "自动匹配标准参考链…" }));
+      try {
+        const matchRes = await fetch("/api/match-style", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ theme: chain.name, count: 3 }),
+        });
+        if (matchRes.ok) {
+          const matchData = await matchRes.json();
+          autoStyleRefs = (matchData.matches ?? []).map((m: { dataUrl: string }) => m.dataUrl).slice(0, 3);
+          if (autoStyleRefs.length > 0) {
+            pushActivityLog({
+              stage: "system",
+              title: "自动匹配标准参考链",
+              status: "info",
+              summary: `已匹配 ${autoStyleRefs.length} 条标准链（造型风格+配色规律+升级感参考）`,
+              lines: (matchData.matches ?? []).map((m: { theme: string; score: number }) => `${m.theme} (相似度:${m.score})`),
+            });
           }
-        } catch { /* ignore match errors */ }
-      }
+        }
+      } catch (_e) { /* ignore match errors */ }
 
       const existingMaxIndex = Math.max(0, ...chain.variants.map((v) => v.variantIndex));
       for (let vi = existingMaxIndex + 1; vi <= existingMaxIndex + variantTotal; vi += 1) {
@@ -241,6 +352,7 @@ export default function MergeStudioLinkPage() {
             extraPrompt: chain.colorPromptText || buildPaletteAnalysisPrompt(chain.palette),
             referenceImages: chain.referenceImages.map((it) => it.dataUrl).slice(0, 1),
             styleReferenceImages: autoStyleRefs,
+            modelType: selectedModel,
             ...(davinciApiKey ? { davinciApiKey } : {}),
           }),
         });
@@ -256,44 +368,60 @@ export default function MergeStudioLinkPage() {
         type RouteResult = { imageUrls: string[]; cutoutUrls?: string[]; warning?: string };
         let finalResult: RouteResult | null = null;
 
+        const parseChunk = (chunk: string) => {
+          const lines = chunk.split("\n");
+          const evtLine = lines.find((l) => l.startsWith("event: "));
+          const dataLine = lines.find((l) => l.startsWith("data: "));
+          if (!evtLine || !dataLine) return;
+          const evt = evtLine.slice(7).trim();
+          let payload: Record<string, unknown> = {};
+          try { payload = JSON.parse(dataLine.slice(6).trim()) as Record<string, unknown>; } catch { return; }
+          if (evt === "progress") {
+            const pct = Number(payload.percent ?? 0);
+            const lbl = String(payload.label ?? "处理中");
+            setGen((p) => ({ ...p, progress: pct, label: `${chain.name} · 第 ${vi}/${variantTotal} 版: ${lbl}` }));
+            updateActivityLog(logId, (prev) => ({ ...prev, summary: `${lbl}（${pct}%）` }));
+          } else if (evt === "result") {
+            finalResult = {
+              imageUrls: Array.isArray(payload.imageUrls) ? payload.imageUrls.map((v) => String(v)) : [],
+              cutoutUrls: Array.isArray(payload.cutoutUrls) ? payload.cutoutUrls.map((v) => String(v)) : [],
+              warning: payload.warning ? String(payload.warning) : undefined,
+            };
+          } else if (evt === "error") {
+            throw new Error(String(payload.message ?? "生成失败"));
+          }
+        };
+
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
           const chunks = buffer.split("\n\n");
           buffer = chunks.pop() ?? "";
-          for (const chunk of chunks) {
-            const lines = chunk.split("\n");
-            const evtLine = lines.find((l) => l.startsWith("event: "));
-            const dataLine = lines.find((l) => l.startsWith("data: "));
-            if (!evtLine || !dataLine) continue;
-            const evt = evtLine.slice(7).trim();
-            let payload: Record<string, unknown> = {};
-            try { payload = JSON.parse(dataLine.slice(6).trim()) as Record<string, unknown>; } catch { continue; }
-            if (evt === "progress") {
-              const pct = Number(payload.percent ?? 0);
-              const lbl = String(payload.label ?? "处理中");
-              setGen((p) => ({ ...p, progress: pct, label: `${chain.name} · 第 ${vi}/${variantTotal} 版: ${lbl}` }));
-              updateActivityLog(logId, (prev) => ({ ...prev, summary: `${lbl}（${pct}%）` }));
-            } else if (evt === "result") {
-              finalResult = {
-                imageUrls: Array.isArray(payload.imageUrls) ? payload.imageUrls.map((v) => String(v)) : [],
-                cutoutUrls: Array.isArray(payload.cutoutUrls) ? payload.cutoutUrls.map((v) => String(v)) : [],
-                warning: payload.warning ? String(payload.warning) : undefined,
-              };
-            } else if (evt === "error") {
-              throw new Error(String(payload.message ?? "生成失败"));
-            }
+          for (const chunk of chunks) parseChunk(chunk);
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+          for (const chunk of buffer.split("\n\n")) {
+            if (chunk.trim()) parseChunk(chunk);
           }
         }
 
         if (!finalResult || finalResult.imageUrls.length === 0) throw new Error("未拿到可用草图");
 
         const cutoutUrls = finalResult.cutoutUrls ?? [];
-        const iconData: string[] = [];
-        for (let i = 0; i < finalResult.imageUrls.length; i += 1) {
-          const src = cutoutUrls[i] || finalResult.imageUrls[i];
-          iconData.push(...(await splitSheetToIcons(src, chain.itemCount)));
+        let iconData: string[] = [];
+        try {
+          const splitResults = await Promise.all(
+            finalResult.imageUrls.map((_, i) => {
+              const src = cutoutUrls[i] || finalResult!.imageUrls[i];
+              return splitSheetToIcons(src, chain.itemCount);
+            }),
+          );
+          iconData = splitResults.flat();
+        } catch {
+          const fallbackSrc = cutoutUrls[0] || finalResult.imageUrls[0] || "";
+          iconData = Array.from({ length: chain.itemCount }, () => fallbackSrc);
         }
 
         const variant: ChainVariant = {
@@ -732,51 +860,7 @@ export default function MergeStudioLinkPage() {
             </div>
           </div>
 
-          {/* 风格参考图 */}
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <span className="text-sm font-medium text-slate-700">风格参考图</span>
-                <span className="text-xs text-slate-400">（最多3张，生图时作为参考图2/3/4传给 DaVinci）</span>
-              </div>
-              <label className="shrink-0 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:border-blue-300 hover:text-blue-700">
-                上传
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={async (e) => {
-                    if (!e.target.files?.length) return;
-                    await handleStyleReferenceUpload(chain, e.target.files);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-            </div>
-            {(chain.styleReferenceImages ?? []).length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {(chain.styleReferenceImages ?? []).map((image) => (
-                  <div key={image.id} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    <img src={image.dataUrl} alt={image.name} className="h-20 w-20 object-cover" />
-                    <button
-                      type="button"
-                      aria-label="删除风格参考图"
-                      onClick={() => {
-                        updateChain(chain.id, (prev) => ({
-                          ...prev,
-                          styleReferenceImages: (prev.styleReferenceImages ?? []).filter((item) => item.id !== image.id),
-                        }));
-                      }}
-                      className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] text-white opacity-0 shadow transition group-hover:opacity-100"
-                    >
-                      -
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* 风格参考图已改为后台自动匹配，UI隐藏 */}
 
           <div className="mt-6 space-y-5">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -907,8 +991,17 @@ export default function MergeStudioLinkPage() {
                       <div
                         key={item.id}
                         className="w-[calc((100%-40px)/6.4)] min-w-[160px] shrink-0 rounded-2xl border border-slate-200 bg-white p-3"
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setPromptCtxMenu({ x: e.clientX, y: e.clientY, chainId: chain.id, itemIndex: index });
+                        }}
                       >
-                        <p className="text-sm font-medium text-slate-700">{index + 1}级</p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium text-slate-700">{index + 1}级</p>
+                          {regenLevelLoading === `${chain.id}_${index}` && (
+                            <span className="text-xs text-blue-500">生成中…</span>
+                          )}
+                        </div>
                         <textarea
                           value={item.detailedPrompt}
                           onChange={(e) =>
@@ -963,6 +1056,14 @@ export default function MergeStudioLinkPage() {
                     className="w-20 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
                   />
                 </label>
+                <select
+                  value={selectedModel}
+                  onChange={(e) => setSelectedModel(e.target.value as "nano-pro" | "gpt-image")}
+                  className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs text-slate-600"
+                >
+                  <option value="nano-pro">Nano Pro</option>
+                  <option value="gpt-image">GPT Image 2.0</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => startSketchGeneration(chain.id)}
@@ -976,6 +1077,26 @@ export default function MergeStudioLinkPage() {
           </div>
         </section>
       ))}
+
+      {promptCtxMenu && (
+        <div
+          className="fixed z-50 min-w-[160px] animate-scale-in rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg"
+          style={{ left: promptCtxMenu.x, top: promptCtxMenu.y }}
+          onClick={() => setPromptCtxMenu(null)}
+        >
+          <button
+            type="button"
+            className="w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50"
+            disabled={regenLevelLoading !== null}
+            onClick={() => {
+              regenSingleLevel(promptCtxMenu.chainId, promptCtxMenu.itemIndex);
+              setPromptCtxMenu(null);
+            }}
+          >
+            🔄 重新生成第{promptCtxMenu.itemIndex + 1}级
+          </button>
+        </div>
+      )}
 
       {paletteCtxMenu && (
         <div

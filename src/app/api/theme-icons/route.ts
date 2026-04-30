@@ -30,10 +30,10 @@ const keywordCache = new Map<string, { elements: string[]; ts: number }>();
 const KEYWORD_CACHE_TTL = 30 * 60 * 1000;
 
 function getDavinciApiKey(apiKey?: string) {
-  const clientKey = apiKey?.trim();
-  if (clientKey && !clientKey.includes("...")) return clientKey;
   const envKey = process.env.DAVINCI_API_KEY?.trim();
   if (envKey && !envKey.includes("...")) return envKey;
+  const clientKey = apiKey?.trim();
+  if (clientKey && !clientKey.includes("...")) return clientKey;
   return null;
 }
 
@@ -371,6 +371,118 @@ async function removeBackground(localPath: string, davinciApiKey?: string): Prom
   }
 }
 
+async function createGptImageTask(
+  prompt: string,
+  size: string,
+  davinciApiKey?: string,
+  style: number = 1,
+  styleReferenceDataUrls: string[] = [],
+): Promise<string> {
+  const fd = new FormData();
+
+  const refImage = await getReferenceImageInput(style);
+  const refArrayBuf = refImage.buffer.buffer.slice(
+    refImage.buffer.byteOffset,
+    refImage.buffer.byteOffset + refImage.buffer.byteLength,
+  ) as ArrayBuffer;
+  fd.append("images", new Blob([refArrayBuf], { type: refImage.mime }), refImage.filename);
+
+  // GPT Image 2.0 max 3 input images total; 1 is the fixed ref, so max 2 style refs
+  const maxStyleRefs = 2;
+  for (let i = 0; i < Math.min(styleReferenceDataUrls.length, maxStyleRefs); i++) {
+    const decoded = decodeReferenceDataUrl(styleReferenceDataUrls[i]);
+    if (decoded) {
+      fd.append("images", new Blob([decoded.buffer], { type: decoded.mime }), `style-ref-${i + 1}.${decoded.mime.includes("jpeg") ? "jpg" : "png"}`);
+    }
+  }
+
+  fd.set(
+    "metadata",
+    JSON.stringify({
+      asset_id: "gpt-image-edit-dev1",
+      deployment_name: "gpt-image-2",
+      prompt,
+      size,
+      background_mode: "opaque",
+      n: 1,
+    }),
+  );
+  fd.set("is_batch", "false");
+
+  const headers = getDavinciHeaders(davinciApiKey);
+  const maxRetries = 3;
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    const res = await fetch(`${IMAGE_SERVICE}/api/create-task`, {
+      method: "POST",
+      body: fd,
+      headers,
+      cache: "no-store",
+    });
+    if (res.status === 429) {
+      const txt = await res.text().catch(() => "");
+      const waitMatch = txt.match(/(\d+)\s*秒/);
+      const waitSec = waitMatch ? Math.min(parseInt(waitMatch[1], 10) + 2, 30) : 12;
+      console.log(`[GPT Image] 429 限流，${waitSec}s 后重试 (${attempt + 1}/${maxRetries})`);
+      await new Promise((r) => setTimeout(r, waitSec * 1000));
+      continue;
+    }
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      throw new Error(`提交 GPT Image 2.0 任务失败 (${res.status}): ${txt.slice(0, 200)}`);
+    }
+    const d = (await res.json()) as TaskResponse;
+    const taskId = d.task_id || d.task_ids?.[0];
+    if (!taskId) throw new Error("未获取到 GPT Image 任务 ID");
+    return taskId;
+  }
+  throw new Error("GPT Image 2.0 提交失败：连续被限流，请稍后再试");
+}
+
+async function pollGptImageTask(
+  taskId: string,
+  davinciApiKey?: string,
+  onProgress?: ProgressCallback,
+  progressMin = 0,
+  progressMax = 100,
+  timeoutMs = 450000,
+): Promise<string[]> {
+  const headers = getDavinciHeaders(davinciApiKey);
+  const start = Date.now();
+  let interval = 3000;
+
+  while (Date.now() - start < timeoutMs) {
+    const res = await fetch(`${IMAGE_SERVICE}/api/tasks/${taskId}/status`, { headers, cache: "no-store" });
+    if (!res.ok) {
+      await new Promise((r) => setTimeout(r, interval));
+      continue;
+    }
+    const d = (await res.json()) as { status?: string; is_final?: boolean; error_message?: string };
+
+    const elapsed = Math.round((Date.now() - start) / 1000);
+    if (onProgress) {
+      const ratio = Math.min(elapsed / (timeoutMs / 1000), 0.95);
+      const p = Math.round(progressMin + (progressMax - progressMin) * ratio);
+      onProgress(p, `GPT Image 2.0 生图中…(${elapsed}s)`);
+    }
+
+    if (d.is_final || d.status === "completed" || d.status === "succeeded") {
+      const detailRes = await fetch(`${IMAGE_SERVICE}/api/tasks/${taskId}`, { headers, cache: "no-store" });
+      if (!detailRes.ok) throw new Error("获取 GPT Image 结果失败");
+      const detail = (await detailRes.json()) as PollResult;
+      return (detail.images || [])
+        .filter((img) => img.image_role === "OUTPUT")
+        .map((img) => img.image_url);
+    }
+    if (d.status === "failed") {
+      throw new Error(`GPT Image 生图失败: ${d.error_message || "unknown"}`);
+    }
+
+    await new Promise((r) => setTimeout(r, interval));
+    if (Date.now() - start > 30000) interval = 5000;
+  }
+  throw new Error("GPT Image 生图超时");
+}
+
 async function generateOneImage(
   prompt: string,
   iconCount: number,
@@ -380,7 +492,26 @@ async function generateOneImage(
   progressMin = 0,
   progressMax = 100,
   styleReferenceDataUrls: string[] = [],
+  modelType: string = "nano-pro",
 ): Promise<ImagePair> {
+  if (modelType === "gpt-image") {
+    onProgress?.(progressMin, "提交 GPT Image 2.0 任务…");
+    const gptSize = iconCount <= 9 ? "1024x1024" : "1536x1024";
+    const taskId = await createGptImageTask(prompt, gptSize, davinciApiKey, style, styleReferenceDataUrls);
+    const pollMax = progressMin + Math.round((progressMax - progressMin) * 0.7);
+    const urls = await pollGptImageTask(taskId, davinciApiKey, onProgress, progressMin + 5, pollMax, 600000);
+    if (!urls.length) throw new Error("GPT Image 2.0 未返回图片");
+
+    onProgress?.(pollMax, "下载保存 GPT Image 结果…");
+    const original = await downloadAndSave(urls[0], taskId, davinciApiKey);
+
+    onProgress?.(pollMax + Math.round((progressMax - pollMax) * 0.5), "智能抠图中…");
+    const cutout = await removeBackground(original, davinciApiKey);
+
+    onProgress?.(progressMax, "GPT Image 2.0 完成");
+    return { original, cutout: cutout ?? undefined };
+  }
+
   onProgress?.(progressMin, "提交生图任务…");
   const taskId = await createNanoProTask(prompt, getSheetAspectRatio(iconCount), style, davinciApiKey, styleReferenceDataUrls);
   const taskSubmitP = progressMin + Math.round((progressMax - progressMin) * 0.05);
@@ -413,7 +544,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { theme, count = 1, apiKey, davinciApiKey, previousElements = [], styles = [1], elementsOverride = [], extraPrompt = "", rawPrompt = "", styleReferenceImages = [] } = body as {
+  const { theme, count = 1, apiKey, davinciApiKey, previousElements = [], styles = [1], elementsOverride = [], extraPrompt = "", rawPrompt = "", styleReferenceImages = [], modelType = "nano-pro" } = body as {
     theme?: string;
     count?: number;
     apiKey?: string;
@@ -424,6 +555,7 @@ export async function POST(req: NextRequest) {
     extraPrompt?: string;
     rawPrompt?: string;
     styleReferenceImages?: string[];
+    modelType?: string;
   };
 
   const normalizedTheme = theme?.trim();
@@ -508,9 +640,7 @@ export async function POST(req: NextRequest) {
         });
         send("progress", { percent: 35, label: "准备参考图…" });
 
-        for (const style of activeStyles) {
-          await getRefImage(style);
-        }
+        await Promise.all(activeStyles.map((style) => getRefImage(style)));
         send("progress", { percent: 42, label: "参考图就绪" });
 
         // ── Step 3: Generate images (partial success allowed) ──
@@ -535,7 +665,7 @@ export async function POST(req: NextRequest) {
             };
 
             imagePromises.push(
-              generateOneImage(imgPrompt, batch.length, style, davinciApiKey, onSlotProgress, slotMin, slotMax, styleReferenceImages),
+              generateOneImage(imgPrompt, batch.length, style, davinciApiKey, onSlotProgress, slotMin, slotMax, styleReferenceImages, modelType),
             );
           }
         }
@@ -564,7 +694,7 @@ export async function POST(req: NextRequest) {
         }
 
         const imageUrls = pairs.map((p) => p.original);
-        const cutoutUrls = pairs.map((p) => p.cutout).filter((u): u is string => !!u);
+        const cutoutUrls = pairs.map((p) => p.cutout ?? "");
 
         let warning: string | undefined;
         if (failedReasons.length > 0) {

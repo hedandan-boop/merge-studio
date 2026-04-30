@@ -10,7 +10,7 @@ import {
 } from "@/app/merge-studio/planner-prompts";
 
 type RequestBody = {
-  mode?: "reference" | "theme" | "palette" | "enrich";
+  mode?: "reference" | "theme" | "palette" | "enrich" | "single-level-regen";
   overallTheme?: string;
   chainKind?: string;
   chainName?: string;
@@ -21,6 +21,7 @@ type RequestBody = {
   palettePrompt?: string;
   previousPalettePrompt?: string;
   apiKey?: string;
+  rawPromptOverride?: string;
 };
 
 function extractJson(raw: string) {
@@ -220,6 +221,21 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as RequestBody;
+
+    if (body.mode === "single-level-regen" && body.rawPromptOverride) {
+      const client = getOpenAICompatibleClient(body.apiKey);
+      if (!client) {
+        return NextResponse.json({ rawText: "", source: "single-level-regen", error: "无可用的 AI 客户端" });
+      }
+      const completion = await client.chat.completions.create({
+        model: getGeminiModel(),
+        temperature: 1.2,
+        messages: [{ role: "user", content: body.rawPromptOverride }],
+      });
+      const rawText = completion.choices[0]?.message?.content?.trim() || "";
+      return NextResponse.json({ rawText, source: "single-level-regen" });
+    }
+
     mode = body.mode === "reference" || body.mode === "palette" || body.mode === "enrich" ? body.mode : "theme";
     overallTheme = body.overallTheme?.trim() || "Merge 主题";
     chainName = body.chainName?.trim() || "未命名链条";

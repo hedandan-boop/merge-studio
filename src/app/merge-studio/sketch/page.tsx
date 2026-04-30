@@ -64,7 +64,7 @@ type RouteResult = {
 };
 
 export default function MergeStudioSketchPage() {
-  const { project, ready, setProject, updateChain, applyChainVariant, pushActivityLog, updateActivityLog, globalUndo, undoCount } = useMergeStudio();
+  const { project, ready, setProject, updateChain, applyChainVariant, pushActivityLog, updateActivityLog, globalUndo, undoCount, importToRefine } = useMergeStudio();
   const searchParams = useSearchParams();
   const [state, setState] = useState<StudioState>({
     loading: false,
@@ -238,10 +238,15 @@ export default function MergeStudioSketchPage() {
           summary: "生图完成，正在按实边自动切图并回填链条。",
         }));
 
-        for (let index = 0; index < finalResult.imageUrls.length; index += 1) {
-          const sourceUrl = cutoutUrls[index] || finalResult.imageUrls[index];
-          const icons = await splitSheetToIcons(sourceUrl, chain.itemCount);
-          iconData.push(...icons);
+        try {
+          for (let index = 0; index < finalResult.imageUrls.length; index += 1) {
+            const sourceUrl = cutoutUrls[index] || finalResult.imageUrls[index];
+            const icons = await splitSheetToIcons(sourceUrl, chain.itemCount);
+            iconData.push(...icons);
+          }
+        } catch {
+          const fallbackSrc = cutoutUrls[0] || finalResult.imageUrls[0] || "";
+          iconData.push(...Array.from({ length: chain.itemCount }, () => fallbackSrc));
         }
 
         const variant: ChainVariant = {
@@ -460,9 +465,14 @@ export default function MergeStudioSketchPage() {
   const handleExportToPS = useCallback(
     async (targets: { chainId: string; variantId: string; iconIndex: number; icon: GeneratedIcon; chainName: string; variantIndex: number }[]) => {
       let sent = 0;
+      let skipped = 0;
       for (const t of targets) {
         try {
           let imageBase64 = t.icon.imageUrl;
+          if (!imageBase64 || imageBase64.length < 100) {
+            skipped++;
+            continue;
+          }
           if (!imageBase64.startsWith("data:")) {
             const res = await fetch(imageBase64);
             const blob = await res.blob();
@@ -481,13 +491,18 @@ export default function MergeStudioSketchPage() {
           fd.set("icon_level", String(t.iconIndex + 1));
           fd.set("chain_name", `第${t.variantIndex}版`);
 
-          await fetch("http://localhost:8000/api/receive-from-studio", {
+          const psRes = await fetch("http://localhost:8000/api/receive-from-studio", {
             method: "POST",
             body: fd,
           });
-          sent++;
-        } catch {
-          console.warn(`导入PS失败: ${t.chainName} 第${t.variantIndex}版 第${t.iconIndex + 1}级`);
+          if (!psRes.ok) {
+            const errText = await psRes.text().catch(() => "");
+            console.warn(`导入PS失败(${psRes.status}): ${t.chainName} 第${t.variantIndex}版 第${t.iconIndex + 1}级 - ${errText.slice(0, 200)}`);
+          } else {
+            sent++;
+          }
+        } catch (e) {
+          console.warn(`导入PS异常: ${t.chainName} 第${t.variantIndex}版 第${t.iconIndex + 1}级`, e);
         }
       }
 
@@ -496,7 +511,14 @@ export default function MergeStudioSketchPage() {
           stage: "system",
           title: `导入PS编辑`,
           status: "success",
-          summary: `已将 ${sent} 个图标发送到 Photoshop`,
+          summary: `已将 ${sent} 个图标发送到 Photoshop${skipped > 0 ? `（${skipped}个图片无效已跳过）` : ""}`,
+        });
+      } else if (skipped > 0) {
+        pushActivityLog({
+          stage: "system",
+          title: `导入PS失败`,
+          status: "error",
+          summary: `${skipped} 个图标图片无效无法导入，请重新延展风格后再试`,
         });
       }
     },
@@ -748,9 +770,9 @@ export default function MergeStudioSketchPage() {
               if (idx !== iconIndex || !ic.styleVariants) return ic;
               const svIdx = ic.styleVariants.findIndex((sv) => sv.id === variantItemId);
               if (svIdx < 0) return ic;
-              const oldImageUrl = ic.imageUrl;
-              const oldFlipH = ic.flipH;
               const picked = ic.styleVariants[svIdx];
+              if (!picked.imageUrl || picked.imageUrl.length < 200) return ic;
+              const oldImageUrl = ic.imageUrl;
               const nextVariants = [...ic.styleVariants];
               nextVariants[svIdx] = { ...nextVariants[svIdx], imageUrl: oldImageUrl };
               return {
@@ -2032,6 +2054,44 @@ export default function MergeStudioSketchPage() {
                 </svg>
                 导入PS编辑{selectedIcons.size > 0 ? `（${selectedIcons.size}个）` : ""}
               </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (ctxMenu.kind === "icon") {
+                    const targets: { chainId: string; icon: GeneratedIcon }[] = [];
+                    if (selectedIcons.size > 0) {
+                      for (const c of project.chains) {
+                        for (const v of c.variants) {
+                          for (const ic of v.icons) {
+                            if (selectedIcons.has(ic.id)) targets.push({ chainId: c.id, icon: ic });
+                          }
+                        }
+                      }
+                    } else {
+                      targets.push({ chainId: ctxMenu.chainId, icon: ctxMenu.icon });
+                    }
+                    const chain = project.chains.find((c) => c.id === ctxMenu.chainId);
+                    const variant = chain?.variants.find((v) => v.id === ctxMenu.variantId);
+                    if (chain && variant) {
+                      const allIcons = selectedIcons.size > 0
+                        ? variant.icons.filter((ic) => selectedIcons.has(ic.id) || targets.some((t) => t.icon.id === ic.id))
+                        : variant.icons.filter((ic) => ic.id === ctxMenu.icon.id);
+                      importToRefine(chain.id, variant.id, variant.variantIndex, allIcons.filter((ic) => ic.imageUrl));
+                    }
+                    pushActivityLog({ stage: "system", title: "导入细化", status: "success", summary: `已导入 ${targets.length} 个图标到细化模块` });
+                  }
+                  setCtxMenu(null);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-violet-600 hover:bg-violet-50 hover:text-violet-700"
+              >
+                <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M8 2v8M5 7l3 3 3-3" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M3 12h10" strokeLinecap="round" />
+                </svg>
+                导入细化{selectedIcons.size > 0 ? `（${selectedIcons.size}个）` : ""}
+              </button>
               {styleExpandProgress.size > 0 && (() => {
                 const count = selectedIcons.size > 0 ? selectedIcons.size : 1;
                 return (
@@ -2155,6 +2215,28 @@ export default function MergeStudioSketchPage() {
                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700"
               >
                 导出整行 PSD
+              </button>
+              <div className="mx-2 my-1 border-t border-slate-100" />
+              <button
+                type="button"
+                onClick={() => {
+                  if (ctxMenu.kind !== "export") return;
+                  const chain = project.chains.find((c) => c.id === ctxMenu.chainId);
+                  const variant = chain?.variants.find((v) => v.id === ctxMenu.variantId);
+                  if (chain && variant) {
+                    const icons = variant.icons.filter((ic) => ic.imageUrl);
+                    importToRefine(chain.id, variant.id, variant.variantIndex, icons);
+                    pushActivityLog({ stage: "system", title: "全选导入细化", status: "success", summary: `已将「${chain.name}」第${variant.variantIndex}版 ${icons.length} 个图标导入细化模块` });
+                  }
+                  setCtxMenu(null);
+                }}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-violet-600 hover:bg-violet-50 hover:text-violet-700"
+              >
+                <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M8 2v8M5 7l3 3 3-3" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M3 12h10" strokeLinecap="round" />
+                </svg>
+                全选导入细化
               </button>
             </>
           )}
