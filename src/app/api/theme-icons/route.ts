@@ -465,16 +465,22 @@ async function pollGptImageTask(
       onProgress(p, `GPT Image 2.0 生图中…(${elapsed}s)`);
     }
 
+    if (d.status === "failed") {
+      throw new Error(`GPT Image 生图失败: ${d.error_message || "unknown"}`);
+    }
     if (d.is_final || d.status === "completed" || d.status === "succeeded") {
       const detailRes = await fetch(`${IMAGE_SERVICE}/api/tasks/${taskId}`, { headers, cache: "no-store" });
       if (!detailRes.ok) throw new Error("获取 GPT Image 结果失败");
       const detail = (await detailRes.json()) as PollResult;
-      return (detail.images || [])
-        .filter((img) => img.image_role === "OUTPUT")
-        .map((img) => img.image_url);
-    }
-    if (d.status === "failed") {
-      throw new Error(`GPT Image 生图失败: ${d.error_message || "unknown"}`);
+      if (detail.error_message) {
+        throw new Error(`GPT Image 生图失败: ${detail.error_message}`);
+      }
+      const outputs = (detail.images || []).filter((img) => img.image_role === "OUTPUT");
+      if (outputs.length === 0) {
+        console.log(`[pollGptImage] task ${taskId}: 0 OUTPUT images, status=${d.status}`);
+        throw new Error("GPT Image 2.0 未生成图片，请重试");
+      }
+      return outputs.map((img) => img.image_url);
     }
 
     await new Promise((r) => setTimeout(r, interval));
@@ -495,21 +501,37 @@ async function generateOneImage(
   modelType: string = "nano-pro",
 ): Promise<ImagePair> {
   if (modelType === "gpt-image") {
-    onProgress?.(progressMin, "提交 GPT Image 2.0 任务…");
     const gptSize = iconCount <= 9 ? "1024x1024" : "1536x1024";
-    const taskId = await createGptImageTask(prompt, gptSize, davinciApiKey, style, styleReferenceDataUrls);
-    const pollMax = progressMin + Math.round((progressMax - progressMin) * 0.7);
-    const urls = await pollGptImageTask(taskId, davinciApiKey, onProgress, progressMin + 5, pollMax, 600000);
-    if (!urls.length) throw new Error("GPT Image 2.0 未返回图片");
+    const gptPrompt = prompt.length > 3900 ? prompt.slice(0, 3900) + "\n..." : prompt;
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      onProgress?.(progressMin, attempt > 1 ? `GPT Image 2.0 第${attempt}次尝试…` : "提交 GPT Image 2.0 任务…");
+      try {
+        const taskId = await createGptImageTask(gptPrompt, gptSize, davinciApiKey, style, styleReferenceDataUrls);
+        const pollMax = progressMin + Math.round((progressMax - progressMin) * 0.7);
+        const urls = await pollGptImageTask(taskId, davinciApiKey, onProgress, progressMin + 5, pollMax, 600000);
+        if (!urls.length) throw new Error("GPT Image 2.0 未返回图片");
 
-    onProgress?.(pollMax, "下载保存 GPT Image 结果…");
-    const original = await downloadAndSave(urls[0], taskId, davinciApiKey);
+        onProgress?.(pollMax, "下载保存 GPT Image 结果…");
+        const original = await downloadAndSave(urls[0], taskId, davinciApiKey);
 
-    onProgress?.(pollMax + Math.round((progressMax - pollMax) * 0.5), "智能抠图中…");
-    const cutout = await removeBackground(original, davinciApiKey);
+        onProgress?.(pollMax + Math.round((progressMax - pollMax) * 0.5), "智能抠图中…");
+        const cutout = await removeBackground(original, davinciApiKey);
 
-    onProgress?.(progressMax, "GPT Image 2.0 完成");
-    return { original, cutout: cutout ?? undefined };
+        onProgress?.(progressMax, "GPT Image 2.0 完成");
+        return { original, cutout: cutout ?? undefined };
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (msg.includes("429") && attempt < maxAttempts) {
+          console.log(`[GPT Image] 429 限流，等待15s后重试 (${attempt}/${maxAttempts})`);
+          onProgress?.(progressMin, `GPT Image 限流，等待15s后自动重试 (${attempt}/${maxAttempts})…`);
+          await new Promise((r) => setTimeout(r, 15000));
+          continue;
+        }
+        throw e;
+      }
+    }
+    throw new Error("GPT Image 2.0 连续失败，请稍后再试");
   }
 
   onProgress?.(progressMin, "提交生图任务…");

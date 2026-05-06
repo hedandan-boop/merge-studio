@@ -42,6 +42,7 @@ const FIXED_POSITIVE_STYLE = [
   "视角：全链统一同一个isometric 2.5D等轴测视角，不可在级别间切换视角",
   "背景：isolated on clean warm white background",
   "absolutely no text, no letters, no numbers, no words anywhere in the image",
+  "CRITICAL: Each grid cell must contain EXACTLY ONE single cohesive object. Never draw multiple separate small items in one cell. Higher levels should be ONE bigger/fancier item, not many small items scattered around.",
 ].join("\n");
 
 const FIXED_NEGATIVE_PROMPT = [
@@ -56,7 +57,8 @@ const FIXED_NEGATIVE_PROMPT = [
   "text, letters, numbers, words, labels, watermark, hex codes, typography, font, caption, title, subtitle, sign, logo text, name tag, price tag, any written characters, English text, Chinese text, Japanese text, any language text,",
   "off-theme elements, magic wand, crystal ball, fantasy elements in non-fantasy themes,",
   "blue food, green food, gray food, unappetizing food colors,",
-  "cool lighting, cold colors, gray shadows, desaturated, muddy colors, dark background",
+  "cool lighting, cold colors, gray shadows, desaturated, muddy colors, dark background,",
+  "multiple separate objects in one cell, scattered small items, collection of items, group of objects, array of objects, set of objects in one grid space",
 ].join("\n");
 
 export function buildThemeIconPrompt(

@@ -1153,10 +1153,8 @@ export default function MergeStudioSketchPage() {
     return new Promise((resolve) => c.toBlob((b) => resolve(b!), "image/png"));
   };
 
-  const getLevelScale = (index: number, total: number) => {
-    if (total <= 1) return 1.0;
-    const t = index / (total - 1);
-    return 0.67 + t * 0.33;
+  const getLevelScale = (_index: number, _total: number) => {
+    return 0.95;
   };
 
   const CELL_SIZE = 640;
@@ -1188,9 +1186,8 @@ export default function MergeStudioSketchPage() {
 
       const img = images[i];
       if (img) {
-        const scaleFactor = getLevelScale(i, total);
-        const maxDim = CELL_SIZE * scaleFactor;
-        const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight, 1);
+        const maxDim = CELL_SIZE * 0.9;
+        const scale = Math.min(maxDim / img.naturalWidth, maxDim / img.naturalHeight);
         const w = img.naturalWidth * scale;
         const h = img.naturalHeight * scale;
         if (srcs[i].flipH) {

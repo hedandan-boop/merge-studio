@@ -283,13 +283,14 @@ export default function MergeStudioLinkPage() {
 
   const startSketchGeneration = async (chainId: string) => {
     const chain = project.chains.find((c) => c.id === chainId);
-    if (!chain) return;
+    if (!chain) { console.error("[startSketchGeneration] chain not found:", chainId); return; }
     const variantTotal = Math.max(1, Math.min(10, Number(variantCountDrafts[chainId] ?? "1") || 1));
     const davinciApiKey =
       typeof window !== "undefined" ? window.localStorage.getItem(STORAGE_KEYS.davinciApiKey) : null;
 
     const setGen = (updater: Parameters<typeof setGenProgress>[1]) => setGenProgress(chainId, updater);
     setGen({ loading: true, progress: 0, label: `开始为 ${chain.name} 生成 ${variantTotal} 版草图…`, error: "" });
+    console.log("[startSketchGeneration] started:", chain.name, "model:", selectedModel, "variants:", variantTotal);
 
     try {
       let autoStyleRefs: string[] = [];
@@ -455,7 +456,9 @@ export default function MergeStudioLinkPage() {
 
       setGen((p) => ({ ...p, loading: false, progress: 100, label: `${chain.name} 已完成 ${variantTotal} 版草图` }));
     } catch (err) {
-      setGen((p) => ({ ...p, loading: false, progress: 0, label: "", error: err instanceof Error ? err.message : "草图生成失败" }));
+      const errMsg = err instanceof Error ? err.message : "草图生成失败";
+      console.error("[startSketchGeneration] error:", errMsg, err);
+      setGen((p) => ({ ...p, loading: false, progress: 0, label: "", error: errMsg }));
     }
   };
 
@@ -484,7 +487,14 @@ export default function MergeStudioLinkPage() {
       chain.name,
       chain.items.map((item) => item.prompt),
     );
-    const previousPalettePrompt = mode === "palette" ? buildPaletteAnalysisPrompt(chain.palette) : "";
+    const previousPalettePrompt = mode === "palette"
+      ? [
+          buildPaletteAnalysisPrompt(chain.palette),
+          ...(chain.paletteHistory ?? []).slice(0, 5).map((h, i) =>
+            `历史第${i + 1}版：${buildPaletteAnalysisPrompt(h.palette)}`
+          ),
+        ].filter(Boolean).join("\n")
+      : "";
     const palettePrompt =
       mode === "palette"
         ? ""
@@ -1036,7 +1046,13 @@ export default function MergeStudioLinkPage() {
                       style={{ width: `${Math.max(0, Math.min(genStates[chain.id].progress, 100))}%` }}
                     />
                   </div>
-                  {genStates[chain.id].error && <p className="mt-2 text-xs text-red-600">{genStates[chain.id].error}</p>}
+                  {genStates[chain.id].error && (
+                    <div className="mt-2 flex items-center justify-between">
+                      <p className="text-xs text-red-600">{genStates[chain.id].error}</p>
+                      <button type="button" onClick={() => setGenProgress(chain.id, { loading: false, progress: 0, label: "", error: "" })}
+                        className="ml-2 text-xs text-slate-400 hover:text-slate-600">✕ 清除</button>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="flex items-center justify-end gap-3">

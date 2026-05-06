@@ -153,6 +153,7 @@ export type RefineVariantRow = {
   variantIndex: number;
   createdAt: number;
   icons: RefineIcon[];
+  inPool?: boolean;
 };
 
 export type RefineSlot = {

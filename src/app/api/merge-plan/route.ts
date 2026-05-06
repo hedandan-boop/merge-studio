@@ -301,7 +301,7 @@ export async function POST(req: NextRequest) {
 
     const completion = await client.chat.completions.create({
       model: getGeminiModel(),
-      temperature: mode === "palette" ? 0.9 : mode === "enrich" ? 0.85 : 0.5,
+      temperature: mode === "palette" ? 0.85 : mode === "enrich" ? 0.85 : 0.5,
       messages: [{ role: "user", content: userParts as never }],
     });
 

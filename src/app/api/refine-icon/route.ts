@@ -64,27 +64,55 @@ async function findBestRefImage(theme: string, prompt: string): Promise<string |
   return null;
 }
 
+const MATERIAL_KEYWORDS: Record<string, string> = {
+  "塑料": "亮面塑料质感，塑料与金属部件带有细腻高光，表面光滑圆润",
+  "食物": "食物表面柔和过渡，奶油质感细腻，烘焙色泽温暖，糖霜光泽",
+  "木制": "木纹简化为色块渐变，木质温润哑光，边缘圆润",
+  "金属": "金属部件带有简洁高光，不要过度反射，保持卡通感",
+  "纸张": "纸张与书籍部件带有柔和过渡，纸面干净平整",
+  "布料": "布料褶皱简化为大色块，柔软蓬松感",
+  "绿植": "叶片简化为大色块渐变，茎干圆润，不要过度细节纹理",
+  "宝石": "宝石面简洁几何切面，内部带柔和渐变光泽",
+  "砖石": "石面简化为大色块，接缝干净利落",
+  "半透明": "滚轮纹理细节丰富，半透明集尘盒",
+  "生物": "毛发简化为大色块，眼睛圆润有神",
+};
+
+function inferMaterial(prompt: string): string {
+  const text = prompt.toLowerCase();
+  if (/烤箱|冰箱|电器|洗衣|吸尘|风扇|空调|微波|电视|手机|相机|游戏机|玩具|球|运动/.test(text)) return "塑料";
+  if (/面包|蛋糕|甜品|饼干|食物|水果|糖|巧克力|奶油|烘焙|料理|饮/.test(text)) return "食物";
+  if (/书|本|纸|信|邮|报|杂志|卡片|证|档案/.test(text)) return "纸张";
+  if (/花|草|树|叶|植物|盆栽|种子/.test(text)) return "绿植";
+  if (/木|柜|桌|椅|架|桶|箱(?!子)/.test(text)) return "木制";
+  if (/剑|盾|铁|铜|金|钢|锁|钥匙|工具/.test(text)) return "金属";
+  if (/宝石|钻石|水晶|琥珀|翡翠/.test(text)) return "宝石";
+  if (/衣|帽|鞋|包|袋|毛|围巾|手套/.test(text)) return "布料";
+  if (/砖|石|墙|城堡|塔/.test(text)) return "砖石";
+  if (/猫|狗|鱼|鸟|兔|动物|宠物/.test(text)) return "生物";
+  return "塑料";
+}
+
 function buildRefinePrompt(prompt: string, level: number): string {
+  const material = inferMaterial(prompt);
+  const materialKw = MATERIAL_KEYWORDS[material] || MATERIAL_KEYWORDS["塑料"];
+
   return [
-    `You are refining a merge-game icon to higher visual quality.`,
-    `The first input image is the icon to refine. The second input image (if present) is a style/material reference.`,
+    `使用图1主体，参考图2风格，细化图1。`,
+    `保证图一造型轮廓配色不变。`,
     ``,
-    `Task: Redraw the icon from image 1 with significantly enhanced detail, texture, and material quality while preserving the exact same object, pose, proportions, and composition.`,
+    `等距视角: 1.2，2.5D 游戏 UI 图标，极简矢量插画，`,
+    `干净赛璐璐平涂，柔和渐变，${materialKw}，`,
+    `圆润顺滑边缘，柔和影棚打光，淡雅阴影，`,
+    `色块分界干净，高对比度，焦点清晰，`,
+    `最佳画质，极致精细，超高细节，8K画质，线条利落锐利，`,
+    `浅色系纯净背景，画面干净无多余元素。`,
     ``,
-    `Requirements:`,
-    `- Keep the same object identity and silhouette from image 1`,
-    `- Enhance surface materials: add realistic material texture (wood grain, metal sheen, fabric weave, glass transparency, etc.)`,
-    `- Add subtle lighting: soft ambient occlusion, rim light, gentle specular highlights`,
-    `- Improve color richness: deeper shadows, warmer highlights, more color variation within surfaces`,
-    `- Maintain the cute, chunky, warm illustrated style (NOT photorealistic)`,
-    `- Single centered object on transparent/clean background`,
-    `- Square composition, object fills ~80% of frame`,
-    `- No text, no numbers, no labels`,
+    `物品描述：${prompt}`,
+    `级别：${level}`,
+    `材质类型：${material}`,
     ``,
-    `Original description: ${prompt}`,
-    `Level: ${level}`,
-    ``,
-    `If a style reference (image 2) is provided, match its material rendering quality, texture detail level, and lighting style while keeping the object from image 1.`,
+    `重要：不要写实！保持merge游戏卡通风格，表面是大色块平涂+柔和渐变，不要真实纹理。`,
   ].join("\n");
 }
 
@@ -112,7 +140,7 @@ async function createRefineTask(
     deployment_name: "gpt-image-2",
     prompt,
     size: "1024x1024",
-    background_mode: "transparent",
+    background_mode: "opaque",
     n: 1,
   }));
   fd.set("is_batch", "false");
@@ -158,16 +186,39 @@ async function pollTask(taskId: string, apiKey?: string, timeoutMs = 300000): Pr
   throw new Error("Refine timeout");
 }
 
-async function downloadAndSave(url: string, apiKey?: string): Promise<string> {
+async function downloadAndSave(url: string, prefix: string, apiKey?: string): Promise<string> {
   const headers: Record<string, string> = {};
   if (url.includes(new URL(IMAGE_SERVICE).hostname)) Object.assign(headers, getDavinciHeaders(apiKey));
   const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`Download failed: ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   await mkdir(GENERATED_DIR, { recursive: true });
-  const name = `refine_${Date.now()}_${randomUUID().slice(0, 8)}.png`;
+  const name = `${prefix}_${Date.now()}_${randomUUID().slice(0, 8)}.png`;
   await writeFile(path.join(GENERATED_DIR, name), buf);
   return `/api/generated/${name}`;
+}
+
+async function removeBackground(localPath: string, apiKey?: string): Promise<string | null> {
+  try {
+    const absPath = path.join(GENERATED_DIR, path.basename(localPath));
+    const imgBuf = await readFile(absPath);
+    const fd = new FormData();
+    const ab = imgBuf.buffer.slice(imgBuf.byteOffset, imgBuf.byteOffset + imgBuf.byteLength) as ArrayBuffer;
+    fd.set("images", new Blob([ab], { type: "image/png" }), "input.png");
+    fd.set("metadata", JSON.stringify({ asset_id: "remove-bg", parameters: {} }));
+    fd.set("is_batch", "false");
+    const res = await fetch(`${IMAGE_SERVICE}/api/create-task`, { method: "POST", body: fd, headers: getDavinciHeaders(apiKey), cache: "no-store" });
+    if (!res.ok) throw new Error(`remove-bg failed: ${res.status}`);
+    const d = (await res.json()) as TaskResponse;
+    const taskId = d.task_id || d.task_ids?.[0];
+    if (!taskId) throw new Error("No task ID");
+    const urls = await pollTask(taskId, apiKey, 120000);
+    if (!urls.length) throw new Error("No result");
+    return await downloadAndSave(urls[0], `refine-cutout-${taskId}`, apiKey);
+  } catch (e) {
+    console.warn(`[refine] removeBackground failed: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -185,10 +236,10 @@ export async function POST(req: NextRequest) {
     if (!sourceImageUrl) return NextResponse.json({ error: "Missing sourceImageUrl" }, { status: 400 });
 
     let sourceDataUrl = sourceImageUrl;
-    if (sourceImageUrl.startsWith("/api/generated/") || sourceImageUrl.startsWith("http")) {
+    if (!sourceImageUrl.startsWith("data:")) {
       const fetchUrl = sourceImageUrl.startsWith("http") ? sourceImageUrl : `http://localhost:${process.env.PORT || 3002}${sourceImageUrl}`;
       const res = await fetch(fetchUrl);
-      if (!res.ok) return NextResponse.json({ error: "Failed to fetch source image" }, { status: 400 });
+      if (!res.ok) return NextResponse.json({ error: `Failed to fetch source image: ${res.status}` }, { status: 400 });
       const buf = Buffer.from(await res.arrayBuffer());
       const mime = res.headers.get("content-type") || "image/png";
       sourceDataUrl = `data:${mime};base64,${buf.toString("base64")}`;
@@ -201,18 +252,19 @@ export async function POST(req: NextRequest) {
     const results: string[] = [];
 
     const styleVariations = [
-      "Focus on warm, soft material textures with hand-painted feel. Emphasize cozy wood grain and matte surfaces.",
-      "Focus on vibrant candy-like glossy materials. Add subtle specular highlights and saturated colors.",
-      "Focus on elegant premium materials. Add gold/metal accents, embossed details, and rich depth.",
-      "Focus on playful cartoon exaggeration. Rounder shapes, bouncier proportions, bolder outlines.",
-      "Focus on natural organic textures. Visible brush strokes, watercolor-like color blending, soft edges.",
-      "Focus on clean modern design. Smooth gradients, minimal shadows, crisp geometric shapes.",
+      "\n风格侧重：更强调塑料玩具感，表面更光滑更圆润，高光更明亮集中。",
+      "\n风格侧重：更强调色彩对比，主色更饱和，阴影更暖，整体更鲜亮活泼。",
+      "\n风格侧重：更强调简洁概括，减少细节数量，色块更大更干净，线条更利落。",
+      "\n风格侧重：更强调体积膨胀感，物体更胖更圆更饱满，转角更圆滑。",
+      "\n风格侧重：更强调光影层次，增加一层柔和环境光，底部阴影更柔更淡。",
+      "\n风格侧重：更强调材质区分，不同部件之间色块界限更清晰，功能部件更精致。",
     ];
 
     const tasks = await Promise.all(
       Array.from({ length: count }, (_, i) => {
         const variation = styleVariations[i % styleVariations.length];
-        const variedPrompt = refinePrompt + `\n\nStyle direction for this variant: ${variation}\nIMPORTANT: produce a DISTINCT visual interpretation, not a duplicate.`;
+        const fullPrompt = refinePrompt + variation + "\n重要：每个方案要有明显的视觉差异，不要重复。";
+        const variedPrompt = fullPrompt.length > 3900 ? fullPrompt.slice(0, 3900) : fullPrompt;
         return createRefineTask(variedPrompt, sourceDataUrl, refDataUrl, davinciApiKey);
       }),
     );
@@ -221,8 +273,9 @@ export async function POST(req: NextRequest) {
       try {
         const urls = await pollTask(taskId, davinciApiKey);
         if (urls.length > 0) {
-          const localUrl = await downloadAndSave(urls[0], davinciApiKey);
-          results.push(localUrl);
+          const originalUrl = await downloadAndSave(urls[0], "refine", davinciApiKey);
+          const cutoutUrl = await removeBackground(originalUrl, davinciApiKey);
+          results.push(cutoutUrl || originalUrl);
         }
       } catch (e) {
         console.error("Refine variant error:", e);
@@ -232,6 +285,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ variants: results });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
+    console.error("[refine-icon] Error:", msg);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
