@@ -115,6 +115,7 @@ export type MergeProjectData = {
   chains: MergeChain[];
   generationHistory: ProjectHistoryItem[];
   refineSlots?: RefineSlot[];
+  refineStyleRef?: RefineStyleRef;
   createdAt: number;
   updatedAt: number;
 };
@@ -161,6 +162,12 @@ export type RefineSlot = {
   chainKind: ChainKind;
   chainName: string;
   variants: RefineVariantRow[];
+};
+
+export type RefineStyleRef = {
+  imageUrl: string;
+  name: string;
+  addedAt: number;
 };
 
 export type MergePlannerResponse = {

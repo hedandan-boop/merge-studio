@@ -400,27 +400,31 @@ export function MergeStudioProvider({ children }: { children: ReactNode }) {
         slots.push(slot);
       }
       const existingRow = slot.variants.find((v) => v.sourceVariantId === variantId);
-      if (existingRow) return prev;
       const now = Date.now();
-      const row: RefineVariantRow = {
-        id: makeId("refine_var_row"),
-        sourceVariantId: variantId,
-        variantIndex,
-        createdAt: now,
-        icons: icons.map((ic) => ({
-          id: makeId("refine_icon"),
-          sourceIconId: ic.id,
-          chainId,
-          level: ic.level,
-          prompt: ic.prompt,
-          imageUrl: ic.imageUrl,
-          originalUrl: ic.imageUrl,
-          flipH: ic.flipH,
-          note: "",
-          importedAt: now,
-        })),
-      };
-      slot.variants = [...slot.variants, row].sort((a, b) => b.variantIndex - a.variantIndex);
+      const newIcons = icons.map((ic) => ({
+        id: makeId("refine_icon"),
+        sourceIconId: ic.id,
+        chainId,
+        level: ic.level,
+        prompt: ic.prompt,
+        imageUrl: ic.imageUrl,
+        originalUrl: ic.imageUrl,
+        flipH: ic.flipH,
+        note: "",
+        importedAt: now,
+      }));
+      if (existingRow) {
+        existingRow.icons = [...existingRow.icons, ...newIcons].map((ic, idx) => ({ ...ic, level: idx + 1 }));
+      } else {
+        const row: RefineVariantRow = {
+          id: makeId("refine_var_row"),
+          sourceVariantId: variantId,
+          variantIndex,
+          createdAt: now,
+          icons: newIcons,
+        };
+        slot.variants = [...slot.variants, row].sort((a, b) => b.variantIndex - a.variantIndex);
+      }
       return touchProject({ ...prev, refineSlots: slots.map((s) => s.chainId === chainId ? slot! : s) });
     });
   }, [setProjectState]);
