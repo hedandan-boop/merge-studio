@@ -14,8 +14,6 @@ type PollResult = { status?: string; is_final?: boolean; error_message?: string;
 
 function getDavinciApiKey(clientKey?: string) {
   if (clientKey && clientKey.length > 10 && !clientKey.includes("...")) return clientKey;
-  const envKey = process.env.DAVINCI_API_KEY?.trim();
-  if (envKey && !envKey.includes("...")) return envKey;
   return "";
 }
 

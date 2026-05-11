@@ -32,8 +32,6 @@ const KEYWORD_CACHE_TTL = 30 * 60 * 1000;
 function getDavinciApiKey(apiKey?: string) {
   const clientKey = apiKey?.trim();
   if (clientKey && !clientKey.includes("...")) return clientKey;
-  const envKey = process.env.DAVINCI_API_KEY?.trim();
-  if (envKey && !envKey.includes("...")) return envKey;
   return null;
 }
 

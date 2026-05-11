@@ -17,9 +17,7 @@ function getDavinciHeaders(davinciApiKey?: string) {
   const headers: Record<string, string> = {};
   const envKey = process.env.DAVINCI_API_KEY?.trim();
   const clientKey = davinciApiKey?.trim();
-  const key = (clientKey && !clientKey.includes("..."))
-    ? clientKey
-    : (envKey && !envKey.includes("...")) ? envKey : undefined;
+  const key = (clientKey && !clientKey.includes("...")) ? clientKey : undefined;
   if (key) {
     headers.Authorization = `Bearer ${key}`;
     return headers;
