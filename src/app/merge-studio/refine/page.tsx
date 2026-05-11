@@ -145,10 +145,9 @@ export default function MergeStudioRefinePage() {
     console.log(`[refine-ui] theme=${theme}, styleRef=${styleRefUrl ? "yes" : "no"}, icon0.url=${icons[0]?.imageUrl?.slice(0,50)}`);
     for (const icon of icons) setRefineProgress((p) => new Map(p).set(icon.id, { status: "queued", message: "排队中..." }));
 
-    for (const icon of icons) {
+    const refineOne = async (icon: RefineIcon) => {
       setRefineProgress((p) => new Map(p).set(icon.id, { status: "running", message: "GPT细化中（约3-5分钟）..." }));
       try {
-        let allVariants: string[] = [];
         let data: Record<string, unknown> | null = null;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -167,37 +166,35 @@ export default function MergeStudioRefinePage() {
             } else throw retryErr;
           }
         }
+        const allVariants: string[] = [];
         if (data) {
           console.log(`[refine-ui] API response for ${icon.id}:`, JSON.stringify(data).slice(0, 300));
-          if ((data as { error?: string }).error) {
-            throw new Error((data as { error: string }).error);
-          }
+          if ((data as { error?: string }).error) throw new Error((data as { error: string }).error);
           const variants = data.variants as string[] | undefined;
           if (variants?.length) allVariants.push(...variants);
         }
         if (allVariants.length) {
           const newVars: RefineVariant[] = allVariants.map((url: string) => ({ id: makeId("rv"), imageUrl: url, createdAt: Date.now() }));
-          console.log(`[refine-ui] Writing ${newVars.length} variants to chainId=${chainId}, rowId=${variantRowId}, iconId=${icon.id}`);
-          updateRefineSlot(chainId, (slot) => {
-            const row = slot.variants.find((vr) => vr.id === variantRowId);
-            const ic = row?.icons.find((i) => i.id === icon.id);
-            console.log(`[refine-ui] updateRefineSlot: rowFound=${!!row}, iconFound=${!!ic}, rowIds=[${slot.variants.map(v=>v.id).join(",")}]`);
-            return {
-              ...slot,
-              variants: slot.variants.map((vr) => vr.id === variantRowId ? {
-                ...vr,
-                icons: vr.icons.map((ic) => ic.id === icon.id ? { ...ic, refineVariants: [...(ic.refineVariants ?? []), ...newVars] } : ic),
-              } : vr),
-            };
-          });
+          updateRefineSlot(chainId, (slot) => ({
+            ...slot,
+            variants: slot.variants.map((vr) => vr.id === variantRowId ? {
+              ...vr,
+              icons: vr.icons.map((ic) => ic.id === icon.id ? { ...ic, refineVariants: [...(ic.refineVariants ?? []), ...newVars] } : ic),
+            } : vr),
+          }));
           setRefineProgress((p) => new Map(p).set(icon.id, { status: "done", message: "完成" }));
         } else {
-          console.warn(`[refine-ui] Empty variants for icon ${icon.id}`);
           setRefineProgress((p) => new Map(p).set(icon.id, { status: "error", message: "GPT超时，请稍后重试" }));
         }
       } catch (e) {
         setRefineProgress((p) => new Map(p).set(icon.id, { status: "error", message: (e instanceof Error ? e.message : String(e)).slice(0, 60) }));
       }
+    };
+
+    const CONCURRENCY = 2;
+    for (let i = 0; i < icons.length; i += CONCURRENCY) {
+      const batch = icons.slice(i, i + CONCURRENCY);
+      await Promise.allSettled(batch.map(refineOne));
     }
     pushActivityLog({ stage: "system", title: "细化完成", status: "success", summary: `已为 ${icons.length} 个图标生成细化方案` });
   }, [project.chains, project.settings.overallTheme, project.refineStyleRef?.imageUrl, updateRefineSlot, pushActivityLog]);

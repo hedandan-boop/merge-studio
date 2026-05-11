@@ -226,51 +226,43 @@ async function upscaleImage(imageDataUrl: string, apiKey?: string): Promise<stri
   }
 }
 
-function buildRefinePrompt(analysis: { description: string; materials: string[] }, hasStyleRef: boolean, materialRefCount: number): string {
-  let imgRef: string;
-  let nextImgIdx = 2;
-  if (hasStyleRef) {
-    imgRef = `Refine image 1 to match the art quality of image ${nextImgIdx}.`;
-    nextImgIdx++;
-  } else {
-    imgRef = `Refine image 1 in casual merge-game icon style.`;
-  }
-  if (materialRefCount === 1) {
-    imgRef += ` Use image ${nextImgIdx} as material/texture style reference.`;
-  } else if (materialRefCount >= 2) {
-    imgRef += ` Use image ${nextImgIdx} and image ${nextImgIdx + 1} as material/texture style references.`;
+function buildRefinePrompt(analysis: { description: string; materials: string[] }, refImageCount: number): string {
+  let objectName = "合成物";
+  let partsHighlight = "各部件带有细腻柔和的高光";
+  let textureDesc = "纹理细节丰富";
+
+  if (analysis.description) {
+    const objMatch = analysis.description.match(/Object:\s*(.+)/i);
+    if (objMatch) objectName = objMatch[1].trim().slice(0, 60);
+
+    const partsMatch = analysis.description.match(/Parts:\s*(.+)/i);
+    if (partsMatch) {
+      const parts = partsMatch[1].trim().slice(0, 120);
+      partsHighlight = `${parts} 等部件带有细腻柔和的高光`;
+    }
+
+    const matMatch = analysis.description.match(/Materials?:\s*(.+)/i);
+    if (matMatch) {
+      const mats = matMatch[1].trim().slice(0, 80);
+      textureDesc = `${mats} 纹理细节丰富`;
+    }
   }
 
-  const analysisBlock = analysis.description
-    ? `\nSource analysis:\n${analysis.description}\nPreserve every part listed above.\n`
-    : "";
-
-  const materialGuides = analysis.materials.length > 0
-    ? analysis.materials.map((m) => `- ${m}: ${MATERIAL_RENDER_GUIDE[m]}`).join("\n")
-    : Object.entries(MATERIAL_RENDER_GUIDE)
-        .filter(([k]) => ["fabric", "metal", "plastic", "wood", "animal"].includes(k))
-        .map(([k, v]) => `- ${k}: ${v}`)
-        .join("\n");
+  const imgRefText = refImageCount >= 2
+    ? `使用图1主体，参考图2和图3的风格，细化图1，`
+    : refImageCount === 1
+      ? `使用图1主体，参考图2的风格，细化图1，`
+      : `细化这个游戏图标，`;
 
   return [
-    `${imgRef}`,
-    `CRITICAL: Keep EXACT same object, proportions, pose, colors. Do NOT resize or recompose.`,
-    `Do NOT add any outlines or strokes. No outer edge outline, no internal outlines.`,
-    analysisBlock,
-    `Refinement rules:`,
-    ``,
-    `STYLE: 2D cartoon illustration with SUBTLE depth. Like a casual mobile merge-game icon.`,
-    `- NOT a 3D render. NOT realistic. Keep it flat and illustrative.`,
-    `- Clean simple color blocks, minimal gradients, no heavy shading.`,
-    `- Surfaces use 2 tones at most (base color + one soft shadow), NOT 3-tone realistic shading.`,
-    `- NO strong specular highlights, NO dramatic lighting, NO realistic textures.`,
-    `- Wood = simple warm color bands, NOT photorealistic wood grain.`,
-    `- Soft, friendly, cartoon feel. Think hand-painted sticker, not 3D model.`,
-    ``,
-    `EDGES: Smooth all jagged/pixelated edges into clean anti-aliased boundaries. No added outlines.`,
-    ``,
-    `Output 1 object only. No grid, no text, no outlines.`,
-  ].join("\n");
+    `${imgRefText}保证图一造型比例轮廓配色以及透视保持不变。`,
+    `等距视角（1.2），2.5D 游戏 UI 图标，极简矢量插画，`,
+    `干净赛璐璐平涂，柔和渐变，亮面塑料质感，圆润顺滑边缘，`,
+    `柔和影棚打光，淡雅阴影，`,
+    `${partsHighlight}，${textureDesc}，`,
+    `色块分界干净，高对比度，焦点清晰，`,
+    `最佳画质，极致精细，超高细节，8K 画质，线条利落锐利。`,
+  ].join("");
 }
 
 async function createRefineTask(
@@ -465,7 +457,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    console.log(`[refine] Step 1: Analyzing source icon with vision AI...`);
+    console.log(`[refine] Step 1: Analyzing source icon...`);
     const analysis = await analyzeSourceIcon(sourceDataUrl);
 
     console.log(`[refine] Step 2: Loading material reference images...`);
@@ -474,18 +466,20 @@ export async function POST(req: NextRequest) {
     console.log(`[refine] Step 3: Upscaling source if needed...`);
     const upscaledSource = await upscaleImage(sourceDataUrl, davinciApiKey);
 
-    const hasStyleRef = !!styleRefDataUrl;
-    console.log(`[refine] Pipeline: analysis=${analysis.description ? "✓" : "✗"} materials=[${analysis.materials.join(",")}] materialRefs=${materialRefDataUrls.length} upscaled=${upscaledSource !== sourceDataUrl ? "✓" : "skip"} styleRef=${hasStyleRef ? "✓" : "✗"}`);
+    const refImages: string[] = [];
+    if (styleRefDataUrl) refImages.push(styleRefDataUrl);
+    refImages.push(...materialRefDataUrls);
+
+    console.log(`[refine] Pipeline: analysis=${analysis.description ? "✓" : "skip"} materialRefs=${materialRefDataUrls.length} upscaled=${upscaledSource !== sourceDataUrl ? "✓" : "skip"} styleRef=${!!styleRefDataUrl} totalRefImages=${refImages.length}`);
 
     const count = Math.min(variantCount, 6);
     const results: string[] = [];
 
-    const basePrompt = buildRefinePrompt(analysis, hasStyleRef, materialRefDataUrls.length);
-    const variedPrompt = basePrompt.length > 3900 ? basePrompt.slice(0, 3900) : basePrompt;
+    const refinedPrompt = buildRefinePrompt(analysis, refImages.length);
 
-    console.log(`[refine] Creating 1 task with n=${count}, prompt=${variedPrompt.length}chars`);
+    console.log(`[refine] Creating 1 task with n=${count}, prompt=${refinedPrompt.length}chars, refs=${refImages.length}`);
     try {
-      const tid = await createRefineTask(variedPrompt, upscaledSource, styleRefDataUrl, materialRefDataUrls, count, davinciApiKey);
+      const tid = await createRefineTask(refinedPrompt, upscaledSource, null, refImages, count, davinciApiKey);
       console.log(`[refine] Task created: ${tid}, polling...`);
       const urls = await pollTask(tid, davinciApiKey);
       console.log(`[refine] Poll done: ${urls.length} output(s)`);
